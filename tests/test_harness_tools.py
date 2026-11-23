@@ -3,7 +3,11 @@
 import pytest
 
 from harness_fakes import ServiceArgs, get_owner, get_service_status, toy_tools
-from sre_agent.harness import LocalToolClient, Tool, ToolCall
+from sre_agent.harness import (
+    LocalToolClient,
+    Tool,
+    ToolCall,
+)
 
 
 def _call(name: str, arguments: str) -> ToolCall:

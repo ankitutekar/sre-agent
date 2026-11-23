@@ -1,4 +1,7 @@
-"""The agent harness: a small tool-use loop over a pinned model route (plan step 1.3, ADR 0008).
+"""The agent harness: a small tool-use loop (plan step 1.3, ADR 0008).
+
+It knows models only through the ModelClient protocol; the OpenRouter backends live in
+sre_agent.models.
 
 Import from here; the submodules are implementation detail.
 """
@@ -12,6 +15,7 @@ from sre_agent.harness.loop import (
     run_agent,
 )
 from sre_agent.harness.messages import (
+    ApiFormat,
     Message,
     ModelTurn,
     SystemMessage,
@@ -20,7 +24,6 @@ from sre_agent.harness.messages import (
     ToolSpec,
     Usage,
     UserMessage,
-    Wire,
 )
 from sre_agent.harness.model_client import (
     MissingAPIKeyError,
@@ -30,16 +33,6 @@ from sre_agent.harness.model_client import (
     ModelResponseError,
     PinViolationError,
 )
-from sre_agent.harness.openrouter import (
-    API_KEY_ENV,
-    ROUTE_ANTHROPIC,
-    ROUTE_BEDROCK_ZDR,
-    SONNET_5_5,
-    OpenRouterBackend,
-    OpenRouterClient,
-    Route,
-)
-from sre_agent.harness.openrouter_messages import OpenRouterMessagesClient
 from sre_agent.harness.tools import LocalToolClient, Tool, ToolArgs, ToolClient, ToolError
 from sre_agent.harness.trace import (
     ModelCallEvent,
@@ -50,11 +43,8 @@ from sre_agent.harness.trace import (
 )
 
 __all__ = [
-    "API_KEY_ENV",
     "FINAL_ANSWER_TOOL",
-    "ROUTE_ANTHROPIC",
-    "ROUTE_BEDROCK_ZDR",
-    "SONNET_5_5",
+    "ApiFormat",
     "Limits",
     "LocalToolClient",
     "Message",
@@ -66,12 +56,8 @@ __all__ = [
     "ModelResponseError",
     "ModelTurn",
     "NoOpTrace",
-    "OpenRouterBackend",
-    "OpenRouterClient",
-    "OpenRouterMessagesClient",
     "PinViolationError",
     "RecordingTrace",
-    "Route",
     "RunResult",
     "StopReason",
     "SystemMessage",
@@ -86,7 +72,6 @@ __all__ = [
     "TraceHook",
     "Usage",
     "UserMessage",
-    "Wire",
     "offered_tools",
     "run_agent",
 ]

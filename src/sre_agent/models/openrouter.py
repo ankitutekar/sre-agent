@@ -1,4 +1,4 @@
-"""ModelClient backend for OpenRouter's Chat Completions API (ADR 0008).
+"""ModelClient backend for OpenRouter's Chat Completions API format (ADR 0008).
 
 Plain HTTP with httpx and our own typed models for the fields we use. Non-streaming,
 no retries: a failure stops the run so we see it.
@@ -13,6 +13,7 @@ import httpx
 from pydantic import BaseModel, ConfigDict, JsonValue, SecretStr, ValidationError
 
 from sre_agent.harness.messages import (
+    ApiFormat,
     Message,
     ModelTurn,
     SystemMessage,
@@ -21,7 +22,6 @@ from sre_agent.harness.messages import (
     ToolSpec,
     Usage,
     UserMessage,
-    Wire,
 )
 from sre_agent.harness.model_client import (
     MissingAPIKeyError,
@@ -71,80 +71,80 @@ ROUTE_BEDROCK_ZDR = Route(
 )
 
 
-# --- Wire models: the parts of OpenRouter's response we read. Extra fields are ignored.
+# --- Response models: the parts of OpenRouter's response we read. Extra fields are ignored.
 
 
-class WireModel(BaseModel):
+class ResponseModel(BaseModel):
     """Base for parsing provider responses: fields we do not use are ignored."""
 
     model_config = ConfigDict(extra="ignore")
 
 
-class _WireFunction(WireModel):
+class _ChatFunction(ResponseModel):
     name: str
     arguments: str
 
 
-class _WireToolCall(WireModel):
+class _ChatToolCall(ResponseModel):
     id: str
-    function: _WireFunction
+    function: _ChatFunction
 
 
-class _WireMessage(WireModel):
+class _ChatMessage(ResponseModel):
     content: str | None = None
     refusal: str | None = None
-    tool_calls: list[_WireToolCall] | None = None
+    tool_calls: list[_ChatToolCall] | None = None
 
 
-class _WireChoice(WireModel):
+class _ChatChoice(ResponseModel):
     finish_reason: str | None = None
     native_finish_reason: str | None = None
     message: dict[str, JsonValue]
     error: dict[str, JsonValue] | None = None
 
 
-class _WirePromptDetails(WireModel):
+class _ChatPromptDetails(ResponseModel):
     cached_tokens: int | None = None
     cache_write_tokens: int | None = None
 
 
-class _WireCompletionDetails(WireModel):
+class _ChatCompletionDetails(ResponseModel):
     reasoning_tokens: int | None = None
 
 
-class _WireUsage(WireModel):
+class _ChatUsage(ResponseModel):
     prompt_tokens: int
     completion_tokens: int
-    prompt_tokens_details: _WirePromptDetails | None = None
-    completion_tokens_details: _WireCompletionDetails | None = None
+    prompt_tokens_details: _ChatPromptDetails | None = None
+    completion_tokens_details: _ChatCompletionDetails | None = None
     cost: float | None = None
 
 
-class _WireResponse(WireModel):
+class _ChatResponse(ResponseModel):
     model: str
     provider: str | None = None
-    choices: list[_WireChoice]
-    usage: _WireUsage | None = None
+    choices: list[_ChatChoice]
+    usage: _ChatUsage | None = None
 
 
-class _WireErrorInfo(WireModel):
+class _ChatErrorInfo(ResponseModel):
     message: str = ""
 
 
-class _WireErrorBody(WireModel):
-    error: _WireErrorInfo
+class _ChatErrorBody(ResponseModel):
+    error: _ChatErrorInfo
 
 
 class OpenRouterBackend(ABC):
     """What both OpenRouter backends share: the key, the HTTP call, the provider pin.
 
-    Subclasses set `path` and `wire`, and build and parse their own wire format.
+    Subclasses set `path` and `api_format`, and build and parse their own API format.
     ABC with @abstractmethod means Python refuses to create a subclass instance that
     forgot one of those methods.
     """
 
     path: ClassVar[str]
-    wire: ClassVar[Wire]
+    api_format: ClassVar[ApiFormat]
 
     def __init__(
         self,
@@ -197,9 +197,10 @@ class OpenRouterBackend(ABC):
         self, messages: Sequence[Message], tools: Sequence[ToolSpec], *, max_tokens: int
     ) -> ModelTurn:
         for message in messages:
-            if isinstance(message, ModelTurn) and message.wire != self.wire:
+            if isinstance(message, ModelTurn) and message.api_format != self.api_format:
                 raise ModelError(
-                    f"history holds a {message.wire} turn; this backend speaks {self.wire}"
+                    f"history holds a {message.api_format} turn; "
+                    f"this backend speaks {self.api_format}"
                 )
         body = self.build_body(messages, tools, max_tokens=max_tokens)
         headers = {"Authorization": f"Bearer {self._api_key.get_secret_value()}"}
@@ -240,7 +241,7 @@ class OpenRouterClient(OpenRouterBackend):
     """Sends conversations to OpenRouter Chat Completions on one pinned route."""
 
     path = "/chat/completions"
-    wire = "chat_completions"
+    api_format = "chat_completions"
 
     def build_body(
         self, messages: Sequence[Message], tools: Sequence[ToolSpec], *, max_tokens: int
@@ -260,19 +261,19 @@ class OpenRouterClient(OpenRouterBackend):
     def parse_response(self, content: bytes) -> ModelTurn:
         """Turn a 200 response body into a ModelTurn, checking the pin and the usage."""
         try:
-            wire = _WireResponse.model_validate_json(content)
+            body = _ChatResponse.model_validate_json(content)
         except ValidationError as exc:
             raise ModelResponseError(f"unexpected response shape: {error_detail(content)}") from exc
-        if len(wire.choices) != 1:
-            raise ModelResponseError(f"expected 1 choice, got {len(wire.choices)}")
-        choice = wire.choices[0]
+        if len(body.choices) != 1:
+            raise ModelResponseError(f"expected 1 choice, got {len(body.choices)}")
+        choice = body.choices[0]
         if choice.error is not None:
             raise ModelResponseError(f"provider error in response: {choice.error}")
-        self.check_pin(wire.model, wire.provider)
-        if wire.usage is None:
+        self.check_pin(body.model, body.provider)
+        if body.usage is None:
             raise ModelResponseError("response has no usage, so the token budget cannot hold")
         try:
-            message = _WireMessage.model_validate(choice.message)
+            message = _ChatMessage.model_validate(choice.message)
         except ValidationError as exc:
             raise ModelResponseError("unexpected message shape") from exc
         return ModelTurn(
@@ -284,10 +285,10 @@ class OpenRouterClient(OpenRouterBackend):
             ),
             finish_reason=choice.finish_reason,
             native_finish_reason=choice.native_finish_reason,
-            usage=_usage(wire.usage),
-            model=wire.model,
-            provider=wire.provider,
-            wire=self.wire,
+            usage=_usage(body.usage),
+            model=body.model,
+            provider=body.provider,
+            api_format=self.api_format,
             raw_message=choice.message,
         )
 
@@ -329,23 +330,23 @@ def _render_tool(tool: ToolSpec) -> dict[str, JsonValue]:
     }
 
 
-def _usage(wire: _WireUsage) -> Usage:
-    prompt = wire.prompt_tokens_details or _WirePromptDetails()
-    completion = wire.completion_tokens_details or _WireCompletionDetails()
+def _usage(body: _ChatUsage) -> Usage:
+    prompt = body.prompt_tokens_details or _ChatPromptDetails()
+    completion = body.completion_tokens_details or _ChatCompletionDetails()
     return Usage(
-        prompt_tokens=wire.prompt_tokens,
-        completion_tokens=wire.completion_tokens,
+        prompt_tokens=body.prompt_tokens,
+        completion_tokens=body.completion_tokens,
         cached_tokens=prompt.cached_tokens or 0,
         cache_write_tokens=prompt.cache_write_tokens or 0,
         reasoning_tokens=completion.reasoning_tokens or 0,
-        cost=wire.cost,
+        cost=body.cost,
     )
 
 
 def error_detail(content: bytes) -> str:
     """A short, printable reason from an error body (OpenRouter's `error.message` if present)."""
     try:
-        detail = _WireErrorBody.model_validate_json(content).error.message
+        detail = _ChatErrorBody.model_validate_json(content).error.message
     except ValidationError:
         detail = content.decode("utf-8", errors="replace")
     return detail[:_MAX_ERROR_DETAIL]

@@ -7,8 +7,8 @@ Run by the maintainer, in their own terminal, with OPENROUTER_API_KEY set:
 Without --live it only explains what it would do: no request, no key needed.
 About 20 requests on Claude Sonnet 5.5, about ten cents in total.
 
-Four routes: R1 (Anthropic) and R2 (Amazon Bedrock with ZDR), each over both wire
-formats: Chat Completions (`r1`, `r2`) and the Messages endpoint (`r1m`, `r2m`).
+Four routes: R1 (Anthropic) and R2 (Amazon Bedrock with ZDR), each over both API
+formats (both JSON): Chat Completions (`r1`, `r2`) and the Messages endpoint (`r1m`, `r2m`).
 For each it checks:
   run             the toy agent finishes a two-tool task
   pin             every reply came from the pinned model and provider
@@ -22,7 +22,7 @@ For each it checks:
                   with edited reasoning: rejected, or silently accepted?
 And once:
   cross_route     a conversation started on Anthropic, continued on Bedrock over the
-                  same wire format: must fail loudly (the Messages one if it has reasoning)
+                  same API format: must fail loudly (the Messages one if it has reasoning)
 
 Outcomes: PASS, FINDING (unexpected but informative, e.g. "no eligible provider"
 on R2), FAIL (the harness or the route is broken), INFO (recorded only).
@@ -46,23 +46,25 @@ import httpx
 from pydantic import JsonValue, SecretStr, TypeAdapter, ValidationError
 
 from sre_agent.harness import (
-    API_KEY_ENV,
-    ROUTE_ANTHROPIC,
-    ROUTE_BEDROCK_ZDR,
+    ApiFormat,
     Limits,
     Message,
     ModelError,
     ModelTurn,
+    RunResult,
+    ToolResult,
+    UserMessage,
+    offered_tools,
+    run_agent,
+)
+from sre_agent.models import (
+    API_KEY_ENV,
+    ROUTE_ANTHROPIC,
+    ROUTE_BEDROCK_ZDR,
     OpenRouterBackend,
     OpenRouterClient,
     OpenRouterMessagesClient,
     Route,
-    RunResult,
-    ToolResult,
-    UserMessage,
-    Wire,
-    offered_tools,
-    run_agent,
 )
 from toy_agent import EXPECTED, PROBE_TASK, SYSTEM, TASK, Triage, toy_tools
 
@@ -87,7 +89,7 @@ type Outcome = Literal["PASS", "FINDING", "FAIL", "INFO"]
 class SmokeRoute:
     name: str
     route: Route
-    wire: Wire
+    api_format: ApiFormat
 
 
 ROUTES = (
@@ -96,7 +98,7 @@ ROUTES = (
     SmokeRoute("r1m-anthropic", ROUTE_ANTHROPIC, "messages"),
     SmokeRoute("r2m-bedrock-zdr", ROUTE_BEDROCK_ZDR, "messages"),
 )
-# Where cross_route starts, in order of preference. Its target is Bedrock, same wire.
+# Where cross_route starts, in order of preference. Its target is Bedrock, same API format.
 CROSS_SOURCES = ("r1m-anthropic", "r1-anthropic")
 
 
@@ -154,9 +156,11 @@ class Smoke:
     api_key: SecretStr
     checks: list[Check] = field(default_factory=lambda: [])
 
-    def client(self, route: Route, wire: Wire, timeout_s: float = 60.0) -> OpenRouterBackend:
+    def client(
+        self, route: Route, api_format: ApiFormat, timeout_s: float = 60.0
+    ) -> OpenRouterBackend:
         http = httpx.Client(transport=self.transport)
-        backend = OpenRouterClient if wire == "chat_completions" else OpenRouterMessagesClient
+        backend = OpenRouterClient if api_format == "chat_completions" else OpenRouterMessagesClient
         return backend(api_key=self.api_key, route=route, http=http, timeout_s=timeout_s)
 
     def record(self, route: str, name: str, outcome: Outcome, detail: str) -> None:
@@ -167,7 +171,7 @@ class Smoke:
         self.transport.label = f"{name}/run"
         first_exchange = len(self.transport.exchanges)
         result = run_agent(
-            model=self.client(sr.route, sr.wire),
+            model=self.client(sr.route, sr.api_format),
             tools=toy_tools(),
             system=SYSTEM,
             task=TASK,
@@ -206,7 +210,7 @@ class Smoke:
                 "FINDING" if invalid else "PASS",
                 "; ".join(invalid) if invalid else "all tool arguments valid",
             )
-            self.record(name, "usage", *_usage_check(exchanges, sr.wire))
+            self.record(name, "usage", *_usage_check(exchanges, sr.api_format))
             with_reasoning = sum(_has_reasoning(r) for r in replies)
             self.record(name, "reasoning", "INFO", f"{with_reasoning} of {len(replies)} replies")
             pairs = [f"{r.finish_reason}/{r.native_finish_reason}" for r in replies]
@@ -238,7 +242,7 @@ class Smoke:
         probe_route = sr.route.model_copy(update={"effort": PROBE_EFFORT})
         self.transport.label = f"{sr.name}/probe"
         probe = run_agent(
-            model=self.client(probe_route, sr.wire, PROBE_TIMEOUT_S),
+            model=self.client(probe_route, sr.api_format, PROBE_TIMEOUT_S),
             tools=toy_tools(),
             system=SYSTEM,
             task=PROBE_TASK,
@@ -277,7 +281,7 @@ class Smoke:
         # the edited copy could have another cause (e.g. this shape cannot be replayed).
         self.transport.label = f"{sr.name}/control"
         try:
-            self._replay(route, sr.wire, [*prefix.before, prefix.turn, *prefix.after])
+            self._replay(route, sr.api_format, [*prefix.before, prefix.turn, *prefix.after])
         except ModelError as exc:
             self.record(
                 sr.name, "edited_history", "FINDING", f"inconclusive: control rejected: {exc}"
@@ -288,7 +292,7 @@ class Smoke:
         try:
             self._replay(
                 route,
-                sr.wire,
+                sr.api_format,
                 [
                     *prefix.before,
                     prefix.turn.model_copy(update={"raw_message": edited}),
@@ -305,12 +309,12 @@ class Smoke:
         if prefix is None:
             self.record("cross", "cross_route", "FINDING", "skipped: no reasoning turn")
             return
-        # Same wire and effort as the source conversation: only the provider differs.
+        # Same API format and effort as the source conversation: only the provider differs.
         # The source route's control request showed this history is accepted there.
         target = ROUTE_BEDROCK_ZDR.model_copy(update={"effort": route.effort})
         self.transport.label = "cross/cross_route"
         try:
-            self._replay(target, sr.wire, [*prefix.before, prefix.turn, *prefix.after])
+            self._replay(target, sr.api_format, [*prefix.before, prefix.turn, *prefix.after])
         except ModelError as exc:
             self.record("cross", "cross_route", "PASS", f"from {sr.name}, failed loudly: {exc}")
             return
@@ -318,9 +322,9 @@ class Smoke:
             "cross", "cross_route", "FINDING", f"Bedrock accepted {sr.name}'s reasoning silently"
         )
 
-    def _replay(self, route: Route, wire: Wire, messages: Sequence[Message]) -> None:
+    def _replay(self, route: Route, api_format: ApiFormat, messages: Sequence[Message]) -> None:
         """One request; raises ModelError if refused. Only acceptance matters."""
-        self.client(route, wire, PROBE_TIMEOUT_S).complete(
+        self.client(route, api_format, PROBE_TIMEOUT_S).complete(
             messages, offered_tools(toy_tools(), Triage), max_tokens=REPLAY_MAX_TOKENS
         )
 
@@ -437,17 +441,17 @@ def dig(value: JsonValue, *path: str | int) -> JsonValue:
     return value
 
 
-_USAGE_FIELDS: dict[Wire, tuple[tuple[str, ...], ...]] = {
+_USAGE_FIELDS: dict[ApiFormat, tuple[tuple[str, ...], ...]] = {
     "chat_completions": (("cost",), ("prompt_tokens_details", "cached_tokens")),
     "messages": (("cost",), ("cache_read_input_tokens",)),
 }
 
 
-def _usage_check(exchanges: Sequence[Exchange], wire: Wire) -> tuple[Outcome, str]:
+def _usage_check(exchanges: Sequence[Exchange], api_format: ApiFormat) -> tuple[Outcome, str]:
     ok = [e for e in exchanges if e.status == 200]
     if not ok:
         return "INFO", "no successful responses"
-    fields = _USAGE_FIELDS[wire]
+    fields = _USAGE_FIELDS[api_format]
     missing = [
         ".".join(path)
         for path in fields
@@ -486,7 +490,7 @@ _THINKING_BLOCKS = ("thinking", "redacted_thinking")
 
 
 def reasoning_items(raw: dict[str, JsonValue]) -> list[JsonValue]:
-    """The reasoning parts of an assistant message, in either wire format."""
+    """The reasoning parts of an assistant message, in either API format."""
     details = raw.get("reasoning_details")  # Chat Completions
     if isinstance(details, list):
         return details

@@ -1,4 +1,4 @@
-"""ModelClient backend for OpenRouter's Anthropic-compatible Messages API (ADR 0008 fallback).
+"""ModelClient backend for OpenRouter's Messages API format, Anthropic's (ADR 0008 fallback).
 
 Added in step 1.3 slice E: through Chat Completions, Claude Sonnet 5.5 returned no
 reasoning at all, so thinking could be neither seen nor checked on replay. Here the
@@ -29,7 +29,7 @@ from sre_agent.harness.messages import (
     UserMessage,
 )
 from sre_agent.harness.model_client import ModelResponseError
-from sre_agent.harness.openrouter import OpenRouterBackend, WireModel, error_detail
+from sre_agent.models.openrouter import OpenRouterBackend, ResponseModel, error_detail
 
 # Anthropic stop_reason -> the loop's finish_reason. Anything else (pause_turn, ...) is
 # passed through unchanged, and the loop stops on it as unhandled.
@@ -42,16 +42,16 @@ _FINISH = {
 }
 
 
-class _MStopDetails(WireModel):
+class _MStopDetails(ResponseModel):
     category: str | None = None
     explanation: str | None = None
 
 
-class _MOutputDetails(WireModel):
+class _MOutputDetails(ResponseModel):
     thinking_tokens: int | None = None
 
 
-class _MUsage(WireModel):
+class _MUsage(ResponseModel):
     input_tokens: int
     output_tokens: int
     output_tokens_details: _MOutputDetails | None = None  # reports thinking tokens
@@ -60,7 +60,7 @@ class _MUsage(WireModel):
     cost: float | None = None
 
 
-class _MResponse(WireModel):
+class _MResponse(ResponseModel):
     model: str
     provider: str | None = None
     content: list[dict[str, JsonValue]]
@@ -69,7 +69,7 @@ class _MResponse(WireModel):
     usage: _MUsage | None = None
 
 
-class _MToolUse(WireModel):
+class _MToolUse(ResponseModel):
     id: str
     name: str
     input: dict[str, JsonValue]
@@ -79,7 +79,7 @@ class OpenRouterMessagesClient(OpenRouterBackend):
     """Sends conversations to OpenRouter's Messages endpoint on one pinned route."""
 
     path = "/messages"
-    wire = "messages"
+    api_format = "messages"
 
     def build_body(
         self, messages: Sequence[Message], tools: Sequence[ToolSpec], *, max_tokens: int
@@ -103,16 +103,16 @@ class OpenRouterMessagesClient(OpenRouterBackend):
 
     def parse_response(self, content: bytes) -> ModelTurn:
         try:
-            wire = _MResponse.model_validate_json(content)
+            body = _MResponse.model_validate_json(content)
         except ValidationError as exc:
             raise ModelResponseError(f"unexpected response shape: {error_detail(content)}") from exc
-        self.check_pin(wire.model, wire.provider)
-        if wire.usage is None:
+        self.check_pin(body.model, body.provider)
+        if body.usage is None:
             raise ModelResponseError("response has no usage, so the token budget cannot hold")
 
         texts: list[str] = []
         calls: list[ToolCall] = []
-        for block in wire.content:
+        for block in body.content:
             kind = block.get("type")
             if kind == "text":
                 text = block.get("text")
@@ -127,10 +127,10 @@ class OpenRouterMessagesClient(OpenRouterBackend):
                 calls.append(ToolCall(id=use.id, name=use.name, arguments=json.dumps(use.input)))
             # thinking / redacted_thinking: kept in raw_message, not shown to the loop.
 
-        stop = wire.stop_reason
+        stop = body.stop_reason
         refusal = None
         if stop == "refusal":
-            details = wire.stop_details or _MStopDetails()
+            details = body.stop_details or _MStopDetails()
             refusal = details.explanation or f"refused (category {details.category!r})"
         return ModelTurn(
             text="".join(texts) or None,
@@ -138,11 +138,11 @@ class OpenRouterMessagesClient(OpenRouterBackend):
             tool_calls=tuple(calls),
             finish_reason=_FINISH.get(stop, stop) if stop is not None else None,
             native_finish_reason=stop,
-            usage=_usage(wire.usage),
-            model=wire.model,
-            provider=wire.provider,
-            wire=self.wire,
-            raw_message={"role": "assistant", "content": [*wire.content]},
+            usage=_usage(body.usage),
+            model=body.model,
+            provider=body.provider,
+            api_format=self.api_format,
+            raw_message={"role": "assistant", "content": [*body.content]},
         )
 
 
@@ -205,15 +205,15 @@ def _render_tool(tool: ToolSpec) -> dict[str, JsonValue]:
     }
 
 
-def _usage(wire: _MUsage) -> Usage:
+def _usage(body: _MUsage) -> Usage:
     # Anthropic's input_tokens excludes cached tokens; the prompt total includes them.
-    cache_write = wire.cache_creation_input_tokens or 0
-    cache_read = wire.cache_read_input_tokens or 0
+    cache_write = body.cache_creation_input_tokens or 0
+    cache_read = body.cache_read_input_tokens or 0
     return Usage(
-        prompt_tokens=wire.input_tokens + cache_write + cache_read,
-        completion_tokens=wire.output_tokens,
+        prompt_tokens=body.input_tokens + cache_write + cache_read,
+        completion_tokens=body.output_tokens,
         cached_tokens=cache_read,
         cache_write_tokens=cache_write,
-        reasoning_tokens=(wire.output_tokens_details or _MOutputDetails()).thinking_tokens or 0,
-        cost=wire.cost,
+        reasoning_tokens=(body.output_tokens_details or _MOutputDetails()).thinking_tokens or 0,
+        cost=body.cost,
     )

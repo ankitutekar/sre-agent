@@ -12,7 +12,9 @@ import pytest
 from pydantic import JsonValue, SecretStr, TypeAdapter
 
 import smoke_openrouter as smoke
-from sre_agent.harness import ROUTE_ANTHROPIC
+from sre_agent.models import (
+    ROUTE_ANTHROPIC,
+)
 
 FAKE_KEY = "sk-or-v1-test-not-a-real-key-0123456789"
 SERVED = {"anthropic": "Anthropic", "amazon-bedrock": "Amazon Bedrock"}
@@ -108,7 +110,7 @@ def _messages_response(kind: str, served: str) -> dict[str, JsonValue]:
 def _fake_openrouter(script: list[str]) -> httpx.MockTransport:
     """Answers requests in order: 'tools', 'plain' (no reasoning), 'cut' (thinking hit
     max_tokens), 'final', 'reject' (400)
-    or 'no_provider' (404), in the wire format of the endpoint that was called."""
+    or 'no_provider' (404), in the API format of the endpoint that was called."""
 
     def handler(request: httpx.Request) -> httpx.Response:
         assert "authorization" in request.headers

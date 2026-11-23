@@ -15,19 +15,21 @@ from pydantic import JsonValue, SecretStr
 
 from harness_fakes import get_owner
 from sre_agent.harness import (
-    API_KEY_ENV,
-    ROUTE_ANTHROPIC,
-    ROUTE_BEDROCK_ZDR,
     MissingAPIKeyError,
     ModelError,
     ModelHTTPError,
     ModelResponseError,
-    OpenRouterClient,
     PinViolationError,
-    Route,
     SystemMessage,
     ToolResult,
     UserMessage,
+)
+from sre_agent.models import (
+    API_KEY_ENV,
+    ROUTE_ANTHROPIC,
+    ROUTE_BEDROCK_ZDR,
+    OpenRouterClient,
+    Route,
 )
 
 FAKE_KEY = "sk-or-v1-test-not-a-real-key-0123456789"

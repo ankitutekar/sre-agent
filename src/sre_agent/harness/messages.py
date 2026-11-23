@@ -9,9 +9,11 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, JsonValue
 
-# The wire format a model reply came in. History from one format cannot be replayed
-# through the other: that would be a silent edit of the conversation.
-type Wire = Literal["chat_completions", "messages"]
+# The API format a model reply came in: OpenRouter's Chat Completions or Anthropic's
+# Messages. Both are JSON; they differ in field names and in how a conversation is laid
+# out. History from one format cannot be replayed through the other: translating it
+# would be a silent edit of the conversation.
+type ApiFormat = Literal["chat_completions", "messages"]
 
 
 class _Record(BaseModel):
@@ -95,7 +97,7 @@ class ModelTurn(_Record):
 
     The typed fields are what the loop reasons over. `raw_message` is the assistant
     message exactly as the provider sent it (including reasoning or thinking
-    blocks); the backend that produced it (`wire`) sends it back unchanged on
+    blocks); the backend that produced it (`api_format`) sends it back unchanged on
     later turns. Nothing may modify it.
     """
 
@@ -107,7 +109,7 @@ class ModelTurn(_Record):
     usage: Usage
     model: str
     provider: str | None
-    wire: Wire
+    api_format: ApiFormat
     raw_message: dict[str, JsonValue]
 
 

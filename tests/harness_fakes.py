@@ -9,7 +9,14 @@ from dataclasses import dataclass, field
 
 from pydantic import JsonValue
 
-from sre_agent.harness import Message, ModelError, ModelTurn, ToolCall, ToolSpec, Usage
+from sre_agent.harness import (
+    Message,
+    ModelError,
+    ModelTurn,
+    ToolCall,
+    ToolSpec,
+    Usage,
+)
 from toy_agent import ServiceArgs, Triage, get_owner, get_service_status, toy_tools
 
 __all__ = [
@@ -53,7 +60,7 @@ def turn(
         usage=Usage(prompt_tokens=tokens // 2, completion_tokens=tokens - tokens // 2, cost=0.01),
         model="test/model",
         provider="Test",
-        wire="chat_completions",
+        api_format="chat_completions",
         raw_message=raw,
     )
 

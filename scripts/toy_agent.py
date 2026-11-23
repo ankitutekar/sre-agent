@@ -6,7 +6,12 @@ against exactly the tool definitions that produced them.
 
 from pydantic import BaseModel
 
-from sre_agent.harness import LocalToolClient, Tool, ToolArgs, ToolError
+from sre_agent.harness import (
+    LocalToolClient,
+    Tool,
+    ToolArgs,
+    ToolError,
+)
 
 SYSTEM = (
     "You are a triage assistant. Use the tools to look things up; do not guess. "

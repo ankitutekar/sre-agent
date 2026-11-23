@@ -1,4 +1,4 @@
-"""Messages backend: Anthropic-format bodies, thinking replay, stop reasons, wire separation.
+"""Messages backend: Anthropic-format bodies, thinking replay, stop reasons, API formats kept apart.
 
 No network: httpx.MockTransport. Responses are hand-written in the shape OpenRouter's
 Messages endpoint documents; recorded ones replace them after the live smoke test.
@@ -13,16 +13,18 @@ from pydantic import JsonValue, SecretStr, TypeAdapter
 
 from harness_fakes import Triage, get_owner, toy_tools, turn
 from sre_agent.harness import (
-    ROUTE_ANTHROPIC,
     ModelError,
-    OpenRouterClient,
-    OpenRouterMessagesClient,
     PinViolationError,
     StopReason,
     SystemMessage,
     ToolResult,
     UserMessage,
     run_agent,
+)
+from sre_agent.models import (
+    ROUTE_ANTHROPIC,
+    OpenRouterClient,
+    OpenRouterMessagesClient,
 )
 from toy_agent import EXPECTED, SYSTEM, TASK
 
@@ -162,7 +164,7 @@ def test_a_late_system_message_is_refused() -> None:
 
 def test_response_is_parsed() -> None:
     reply = _client(_ok(TWO_CALLS)).complete(MESSAGES, [], max_tokens=10)
-    assert reply.wire == "messages"
+    assert reply.api_format == "messages"
     assert reply.finish_reason == "tool_calls"
     assert reply.native_finish_reason == "tool_use"
     assert [(c.id, c.name) for c in reply.tool_calls] == [
@@ -208,11 +210,11 @@ def test_pin_violation_fails_closed() -> None:
         _client(_ok(_response([], provider="Google"))).complete(MESSAGES, [], max_tokens=10)
 
 
-# --- Wire formats never mix ---
+# --- ApiFormat formats never mix ---
 
 
 def test_a_chat_completions_turn_is_refused_by_the_messages_backend() -> None:
-    chat_turn = turn(calls=[("get_owner", '{"service": "a"}')])  # wire="chat_completions"
+    chat_turn = turn(calls=[("get_owner", '{"service": "a"}')])  # api_format="chat_completions"
     with pytest.raises(ModelError, match="chat_completions turn"):
         _client(_ok(TWO_CALLS)).complete([*MESSAGES, chat_turn], [], max_tokens=10)
 

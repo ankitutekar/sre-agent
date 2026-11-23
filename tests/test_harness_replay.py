@@ -21,22 +21,24 @@ from pydantic import BaseModel, JsonValue, SecretStr, TypeAdapter
 
 import smoke_openrouter as smoke
 from sre_agent.harness import (
-    ROUTE_ANTHROPIC,
-    ROUTE_BEDROCK_ZDR,
+    ApiFormat,
     Message,
     ModelHTTPError,
     ModelTurn,
-    OpenRouterBackend,
-    OpenRouterClient,
-    OpenRouterMessagesClient,
-    Route,
     RunResult,
     StopReason,
     SystemMessage,
     UserMessage,
-    Wire,
     offered_tools,
     run_agent,
+)
+from sre_agent.models import (
+    ROUTE_ANTHROPIC,
+    ROUTE_BEDROCK_ZDR,
+    OpenRouterBackend,
+    OpenRouterClient,
+    OpenRouterMessagesClient,
+    Route,
 )
 from toy_agent import EXPECTED, PROBE_TASK, SYSTEM, TASK, Triage, toy_tools
 
@@ -78,8 +80,8 @@ class ReplayTransport(httpx.BaseTransport):
         return httpx.Response(recording.status, json=recording.response)
 
 
-def _client(route: Route, wire: Wire, transport: ReplayTransport) -> OpenRouterBackend:
-    backend = OpenRouterClient if wire == "chat_completions" else OpenRouterMessagesClient
+def _client(route: Route, api_format: ApiFormat, transport: ReplayTransport) -> OpenRouterBackend:
+    backend = OpenRouterClient if api_format == "chat_completions" else OpenRouterMessagesClient
     http = httpx.Client(transport=transport)
     return backend(api_key=SecretStr(FAKE_KEY), route=route, http=http)
 
@@ -93,12 +95,12 @@ ROUTES = [
 ANTHROPIC = [("r1-anthropic", "chat_completions"), ("r1m-anthropic", "messages")]
 
 
-def _probe(name: str, wire: Wire) -> tuple[RunResult[Triage], Route]:
+def _probe(name: str, api_format: ApiFormat) -> tuple[RunResult[Triage], Route]:
     """Replay the effort-max probe; returns its conversation and route."""
     route = ROUTE_ANTHROPIC.model_copy(update={"effort": smoke.PROBE_EFFORT})
     transport = ReplayTransport(_load(f"{name}/probe"))
     result = run_agent(
-        model=_client(route, wire, transport),
+        model=_client(route, api_format, transport),
         tools=toy_tools(),
         system=SYSTEM,
         task=PROBE_TASK,
@@ -109,9 +111,11 @@ def _probe(name: str, wire: Wire) -> tuple[RunResult[Triage], Route]:
     return result, route
 
 
-def _replay_once(route: Route, wire: Wire, label: str, messages: list[Message]) -> ModelTurn:
+def _replay_once(
+    route: Route, api_format: ApiFormat, label: str, messages: list[Message]
+) -> ModelTurn:
     transport = ReplayTransport(_load(label))
-    client = _client(route, wire, transport)
+    client = _client(route, api_format, transport)
     turn = client.complete(
         messages, offered_tools(toy_tools(), Triage), max_tokens=smoke.REPLAY_MAX_TOKENS
     )
@@ -119,11 +123,11 @@ def _replay_once(route: Route, wire: Wire, label: str, messages: list[Message]) 
     return turn
 
 
-@pytest.mark.parametrize(("name", "route", "wire"), ROUTES)
-def test_toy_agent_replays_on_every_route(name: str, route: Route, wire: Wire) -> None:
+@pytest.mark.parametrize(("name", "route", "api_format"), ROUTES)
+def test_toy_agent_replays_on_every_route(name: str, route: Route, api_format: ApiFormat) -> None:
     transport = ReplayTransport(_load(f"{name}/run"))
     result = run_agent(
-        model=_client(route, wire, transport),
+        model=_client(route, api_format, transport),
         tools=toy_tools(),
         system=SYSTEM,
         task=TASK,
@@ -139,9 +143,9 @@ def test_toy_agent_replays_on_every_route(name: str, route: Route, wire: Wire) -
     assert result.usage.cost is not None and result.usage.cost > 0
 
 
-@pytest.mark.parametrize(("name", "wire"), ANTHROPIC)
-def test_cut_off_thinking_is_kept_signed(name: str, wire: Wire) -> None:
-    result, _ = _probe(name, wire)
+@pytest.mark.parametrize(("name", "api_format"), ANTHROPIC)
+def test_cut_off_thinking_is_kept_signed(name: str, api_format: ApiFormat) -> None:
+    result, _ = _probe(name, api_format)
     assert result.stop_reason is StopReason.LENGTH  # effort max spent the whole cap thinking
     prefix = smoke.reasoning_prefix(result.conversation)
     assert prefix is not None
@@ -151,13 +155,13 @@ def test_cut_off_thinking_is_kept_signed(name: str, wire: Wire) -> None:
     assert result.usage.reasoning_tokens == smoke.PROBE_LIMITS.max_tokens_per_request
 
 
-@pytest.mark.parametrize(("name", "wire"), ANTHROPIC)
-def test_control_and_edited_history_replay(name: str, wire: Wire) -> None:
-    result, route = _probe(name, wire)
+@pytest.mark.parametrize(("name", "api_format"), ANTHROPIC)
+def test_control_and_edited_history_replay(name: str, api_format: ApiFormat) -> None:
+    result, route = _probe(name, api_format)
     prefix = smoke.reasoning_prefix(result.conversation)
     assert prefix is not None
     history = [*prefix.before, prefix.turn, *prefix.after]
-    _replay_once(route, wire, f"{name}/control", history)
+    _replay_once(route, api_format, f"{name}/control", history)
 
     tampered = smoke.tamper(prefix.turn.raw_message)
     assert tampered is not None
@@ -165,7 +169,7 @@ def test_control_and_edited_history_replay(name: str, wire: Wire) -> None:
     turn = prefix.turn.model_copy(update={"raw_message": edited})
     # Recorded finding (2026-11-21): the provider ACCEPTED an edited thinking summary.
     # If this starts raising, the provider began checking it: update ADR 0008.
-    _replay_once(route, wire, f"{name}/edited_history", [*prefix.before, turn, *prefix.after])
+    _replay_once(route, api_format, f"{name}/edited_history", [*prefix.before, turn, *prefix.after])
 
 
 def test_cross_route_fails_loudly() -> None:
