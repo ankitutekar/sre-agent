@@ -9,7 +9,8 @@ If these tests fail after a deliberate change to what goes over the wire (tool
 schemas, request fields), re-run the smoke test live and commit the new recordings.
 
 Recordings: tests/recordings/openrouter/, written by scripts/smoke_openrouter.py on
-2026-11-21 (sixth live run). They hold bodies only: no headers, no key, no account id.
+2026-11-23 (seventh live run, after the strict answer schema). They hold bodies only:
+no headers, no key, no account id.
 """
 
 import re

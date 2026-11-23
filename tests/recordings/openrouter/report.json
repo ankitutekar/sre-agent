@@ -39,7 +39,7 @@
     "route": "r1-anthropic",
     "name": "cost",
     "outcome": "INFO",
-    "detail": "1833 tokens (0 reasoning), $0.00526"
+    "detail": "1853 tokens (0 reasoning), $0.00530"
   },
   {
     "route": "r1-anthropic",
@@ -93,7 +93,7 @@
     "route": "r2-bedrock-zdr",
     "name": "cost",
     "outcome": "INFO",
-    "detail": "1833 tokens (0 reasoning), $0.00526"
+    "detail": "1853 tokens (0 reasoning), $0.00530"
   },
   {
     "route": "r2-bedrock-zdr",
@@ -147,7 +147,7 @@
     "route": "r1m-anthropic",
     "name": "cost",
     "outcome": "INFO",
-    "detail": "1833 tokens (0 reasoning), $0.00526"
+    "detail": "1853 tokens (0 reasoning), $0.00530"
   },
   {
     "route": "r1m-anthropic",
@@ -201,7 +201,7 @@
     "route": "r2m-bedrock-zdr",
     "name": "cost",
     "outcome": "INFO",
-    "detail": "1833 tokens (0 reasoning), $0.00526"
+    "detail": "1853 tokens (0 reasoning), $0.00530"
   },
   {
     "route": "r2m-bedrock-zdr",

@@ -20,7 +20,7 @@
           {
             "type": "function",
             "index": 0,
-            "id": "toolu_bdrk_01AmdRCtTywfUzggbv7p8Nuw",
+            "id": "toolu_bdrk_01B1DQuzudtAyEdMkDVDhRuw",
             "function": {
               "name": "get_service_status",
               "arguments": "{\"service\": \"payments-api\"}"
@@ -29,7 +29,7 @@
           {
             "type": "function",
             "index": 1,
-            "id": "toolu_bdrk_01McVS6wDgNQjzhebTJeTfzJ",
+            "id": "toolu_bdrk_01EWzTtgT1i2ExnwouKdFW6X",
             "function": {
               "name": "get_owner",
               "arguments": "{\"service\": \"payments-api\"}"
@@ -39,12 +39,12 @@
       },
       {
         "role": "tool",
-        "tool_call_id": "toolu_bdrk_01AmdRCtTywfUzggbv7p8Nuw",
+        "tool_call_id": "toolu_bdrk_01B1DQuzudtAyEdMkDVDhRuw",
         "content": "degraded"
       },
       {
         "role": "tool",
-        "tool_call_id": "toolu_bdrk_01McVS6wDgNQjzhebTJeTfzJ",
+        "tool_call_id": "toolu_bdrk_01EWzTtgT1i2ExnwouKdFW6X",
         "content": "team-payments"
       }
     ],
@@ -113,6 +113,7 @@
           "name": "final_answer",
           "description": "Submit your final answer. Call this once, on its own, when you are done. The run ends when a valid answer is accepted.",
           "parameters": {
+            "additionalProperties": false,
             "description": "The toy agent's final answer.",
             "properties": {
               "service": {
@@ -144,9 +145,9 @@
   },
   "status": 200,
   "response": {
-    "id": "gen-1795249316-1VcEE0Csc3mD2Eq4wuEt",
+    "id": "gen-1795414240-7pxlFOwcDHxNxxA5BBZj",
     "object": "chat.completion",
-    "created": 1795249316,
+    "created": 1795414240,
     "model": "anthropic/claude-sonnet-5.5",
     "provider": "Amazon Bedrock",
     "system_fingerprint": null,
@@ -166,7 +167,7 @@
             {
               "type": "function",
               "index": 0,
-              "id": "toolu_bdrk_013Ne3AtqsMC8VRZnykQVs1Q",
+              "id": "toolu_bdrk_01RKShtpLEuTyVb5ZacgYMrt",
               "function": {
                 "name": "final_answer",
                 "arguments": "{\"service\": \"payments-api\", \"status\": \"degraded\", \"owner\": \"team-payments\"}"
@@ -177,10 +178,10 @@
       }
     ],
     "usage": {
-      "prompt_tokens": 900,
+      "prompt_tokens": 910,
       "completion_tokens": 99,
-      "total_tokens": 999,
-      "cost": 0.00279,
+      "total_tokens": 1009,
+      "cost": 0.00281,
       "is_byok": false,
       "prompt_tokens_details": {
         "cached_tokens": 0,
@@ -189,8 +190,8 @@
         "video_tokens": 0
       },
       "cost_details": {
-        "upstream_inference_cost": 0.00279,
-        "upstream_inference_prompt_cost": 0.0018,
+        "upstream_inference_cost": 0.00281,
+        "upstream_inference_prompt_cost": 0.00182,
         "upstream_inference_completions_cost": 0.00099
       },
       "completion_tokens_details": {

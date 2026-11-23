@@ -20,7 +20,7 @@
           {
             "type": "function",
             "index": 0,
-            "id": "toolu_01GUAxQvwZN4kz3qUDfdKH4r",
+            "id": "toolu_01Cy2bmWSiYrefyEPTAU2YAu",
             "function": {
               "name": "get_service_status",
               "arguments": "{\"service\": \"payments-api\"}"
@@ -29,7 +29,7 @@
           {
             "type": "function",
             "index": 1,
-            "id": "toolu_01CqfL1xLDCt2TRVTGqqJRkn",
+            "id": "toolu_01DYefx1K5kVwaoWEnuH2sva",
             "function": {
               "name": "get_owner",
               "arguments": "{\"service\": \"payments-api\"}"
@@ -39,12 +39,12 @@
       },
       {
         "role": "tool",
-        "tool_call_id": "toolu_01GUAxQvwZN4kz3qUDfdKH4r",
+        "tool_call_id": "toolu_01Cy2bmWSiYrefyEPTAU2YAu",
         "content": "degraded"
       },
       {
         "role": "tool",
-        "tool_call_id": "toolu_01CqfL1xLDCt2TRVTGqqJRkn",
+        "tool_call_id": "toolu_01DYefx1K5kVwaoWEnuH2sva",
         "content": "team-payments"
       }
     ],
@@ -112,6 +112,7 @@
           "name": "final_answer",
           "description": "Submit your final answer. Call this once, on its own, when you are done. The run ends when a valid answer is accepted.",
           "parameters": {
+            "additionalProperties": false,
             "description": "The toy agent's final answer.",
             "properties": {
               "service": {
@@ -143,9 +144,9 @@
   },
   "status": 200,
   "response": {
-    "id": "gen-1795249274-tklbv0fWRu9O3IrJ6FIF",
+    "id": "gen-1795414197-wTT18wPGIX5myUMGDGs5",
     "object": "chat.completion",
-    "created": 1795249274,
+    "created": 1795414197,
     "model": "anthropic/claude-sonnet-5.5",
     "provider": "Anthropic",
     "system_fingerprint": null,
@@ -165,7 +166,7 @@
             {
               "type": "function",
               "index": 0,
-              "id": "toolu_01363xXkVKLak6QNcjiB2vmd",
+              "id": "toolu_01HVQqap6L1q2KHYF3rff9V1",
               "function": {
                 "name": "final_answer",
                 "arguments": "{\"service\": \"payments-api\", \"status\": \"degraded\", \"owner\": \"team-payments\"}"
@@ -176,10 +177,10 @@
       }
     ],
     "usage": {
-      "prompt_tokens": 900,
+      "prompt_tokens": 910,
       "completion_tokens": 99,
-      "total_tokens": 999,
-      "cost": 0.00279,
+      "total_tokens": 1009,
+      "cost": 0.00281,
       "is_byok": false,
       "prompt_tokens_details": {
         "cached_tokens": 0,
@@ -188,8 +189,8 @@
         "video_tokens": 0
       },
       "cost_details": {
-        "upstream_inference_cost": 0.00279,
-        "upstream_inference_prompt_cost": 0.0018,
+        "upstream_inference_cost": 0.00281,
+        "upstream_inference_prompt_cost": 0.00182,
         "upstream_inference_completions_cost": 0.00099
       },
       "completion_tokens_details": {

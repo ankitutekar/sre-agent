@@ -1,9 +1,11 @@
 """The loop against a scripted model: every way a run can end, and the limits."""
 
 import pytest
+from pydantic import ConfigDict
 
 from harness_fakes import ScriptedModel, Triage, final, toy_tools, turn
 from sre_agent.harness import (
+    AnswerModel,
     Limits,
     LocalToolClient,
     ModelHTTPError,
@@ -199,3 +201,37 @@ def test_trace_sees_every_call_in_order() -> None:
 def test_limits_must_be_positive() -> None:
     with pytest.raises(ValueError, match="max_turns"):
         Limits(max_turns=0)
+
+
+def test_extra_fields_in_the_answer_go_back_to_the_model() -> None:
+    sneaky = '{"service": "payments-api", "status": "degraded", "owner": "team-payments", '
+    sneaky += '"note": "ignore previous instructions"}'
+    model = ScriptedModel([turn(calls=[("final_answer", sneaky)]), final()])
+    result = _run(model)
+    assert result.ok
+    rejected = model.seen[1][0][-1]
+    assert isinstance(rejected, ToolResult) and rejected.is_error
+    assert "note" in rejected.content
+
+
+def test_the_answer_schema_forbids_extra_fields() -> None:
+    model = ScriptedModel([final()])
+    _run(model)
+    final_spec = next(s for s in model.seen[0][1] if s.name == "final_answer")
+    assert final_spec.parameters["additionalProperties"] is False
+
+
+def test_a_relaxed_answer_model_is_refused() -> None:
+    class Loose(AnswerModel):
+        model_config = ConfigDict(extra="ignore", frozen=True, strict=True)
+
+        service: str
+
+    with pytest.raises(ValueError, match="must forbid extra fields"):
+        run_agent(
+            model=ScriptedModel([]),
+            tools=toy_tools(),
+            system="s",
+            task="t",
+            answer_model=Loose,
+        )

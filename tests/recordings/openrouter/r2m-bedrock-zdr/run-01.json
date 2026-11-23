@@ -69,6 +69,7 @@
         "name": "final_answer",
         "description": "Submit your final answer. Call this once, on its own, when you are done. The run ends when a valid answer is accepted.",
         "input_schema": {
+          "additionalProperties": false,
           "description": "The toy agent's final answer.",
           "properties": {
             "service": {
@@ -101,14 +102,14 @@
   },
   "status": 200,
   "response": {
-    "id": "msg_bdrk_mlzscursx4obq57qaamqduoxq44q2jvfgznap6veie3v7235ilia",
+    "id": "msg_bdrk_feokhzpoql3sgvlotwy6os4zkhn6numjljxnulcmavmtrwci7bua",
     "type": "message",
     "role": "assistant",
     "container": null,
     "content": [
       {
         "type": "tool_use",
-        "id": "toolu_bdrk_01MTjcyiocNdSuNe8jawQ3zf",
+        "id": "toolu_bdrk_018uYCsVtUvmUE5LxBZWfZdh",
         "caller": {
           "type": "direct"
         },
@@ -119,7 +120,7 @@
       },
       {
         "type": "tool_use",
-        "id": "toolu_bdrk_01M5B6dTm9cCdzfSENudTutX",
+        "id": "toolu_bdrk_01Ga3McPcJvyih5EUQKgeLbY",
         "caller": {
           "type": "direct"
         },
@@ -134,7 +135,7 @@
     "stop_details": null,
     "stop_sequence": null,
     "usage": {
-      "input_tokens": 734,
+      "input_tokens": 744,
       "output_tokens": 100,
       "output_tokens_details": {
         "thinking_tokens": 0
@@ -149,11 +150,11 @@
       "server_tool_use": null,
       "service_tier": "standard",
       "speed": "standard",
-      "cost": 0.002468,
+      "cost": 0.002488,
       "is_byok": false,
       "cost_details": {
-        "upstream_inference_cost": 0.002468,
-        "upstream_inference_prompt_cost": 0.001468,
+        "upstream_inference_cost": 0.002488,
+        "upstream_inference_prompt_cost": 0.001488,
         "upstream_inference_completions_cost": 0.001
       }
     },

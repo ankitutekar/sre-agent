@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, ConfigDict, ValidationError
 
 from sre_agent.harness.messages import (
     Message,
@@ -30,6 +30,16 @@ _FINAL_ANSWER_DESCRIPTION = (
     "Submit your final answer. Call this once, on its own, when you are done. "
     "The run ends when a valid answer is accepted."
 )
+
+
+class AnswerModel(BaseModel):
+    """Base for final-answer models: unknown fields rejected, no type coercion, read-only.
+
+    The answer is the one output that reaches a human, so it gets the same strictness
+    as tool arguments. run_agent refuses an answer model that relaxes these settings.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
 
 
 @dataclass(frozen=True)
@@ -58,7 +68,7 @@ class StopReason(StrEnum):
 
 
 @dataclass(frozen=True)
-class RunResult[T: BaseModel]:
+class RunResult[T: AnswerModel]:
     stop_reason: StopReason
     answer: T | None
     error: str | None
@@ -71,7 +81,7 @@ class RunResult[T: BaseModel]:
         return self.stop_reason is StopReason.COMPLETED
 
 
-def run_agent[T: BaseModel](
+def run_agent[T: AnswerModel](
     *,
     model: ModelClient,
     tools: ToolClient,
@@ -131,8 +141,14 @@ def run_agent[T: BaseModel](
             return stop(StopReason.COMPLETED, answer=answer)
 
 
-def offered_tools(tools: ToolClient, answer_model: type[BaseModel]) -> tuple[ToolSpec, ...]:
+def offered_tools(tools: ToolClient, answer_model: type[AnswerModel]) -> tuple[ToolSpec, ...]:
     """The tools the model is offered on every turn: the client's tools plus final_answer."""
+    config = answer_model.model_config
+    if config.get("extra") != "forbid" or not config.get("strict"):
+        raise ValueError(
+            f"{answer_model.__name__} must forbid extra fields and coercion (keep AnswerModel's "
+            "settings): the final answer is validated as strictly as tool arguments"
+        )
     tool_specs = list(tools.list_tools())
     if any(spec.name == FINAL_ANSWER_TOOL for spec in tool_specs):
         raise ValueError(f"{FINAL_ANSWER_TOOL!r} is reserved for the harness")
@@ -162,7 +178,7 @@ def _early_stop(reply: ModelTurn) -> tuple[StopReason, str] | None:
     return None
 
 
-def _handle_tool_calls[T: BaseModel](
+def _handle_tool_calls[T: AnswerModel](
     calls: Sequence[ToolCall],
     tools: ToolClient,
     answer_model: type[T],
@@ -185,7 +201,7 @@ def _handle_tool_calls[T: BaseModel](
     return results, answer
 
 
-def _check_final_answer[T: BaseModel](
+def _check_final_answer[T: AnswerModel](
     call: ToolCall, answer_model: type[T], *, alone: bool
 ) -> tuple[ToolResult, T | None]:
     if not alone:

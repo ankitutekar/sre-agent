@@ -6,6 +6,7 @@ from harness_fakes import ServiceArgs, get_owner, get_service_status, toy_tools
 from sre_agent.harness import (
     LocalToolClient,
     Tool,
+    ToolArgs,
     ToolCall,
 )
 
@@ -70,3 +71,15 @@ def test_bad_and_duplicate_names_are_rejected() -> None:
         Tool(name="has space", description="x", args_model=ServiceArgs, fn=lambda a: "")
     with pytest.raises(ValueError, match="duplicate tool name"):
         LocalToolClient([get_owner, get_owner])
+
+
+def test_types_are_not_coerced() -> None:
+    class CountArgs(ToolArgs):
+        count: int
+
+    tool = Tool(name="count", description="x", args_model=CountArgs, fn=lambda a: str(a.count))
+    client = LocalToolClient([tool])
+    assert client.call(_call("count", '{"count": 5}')).content == "5"
+    coerced = client.call(_call("count", '{"count": "5"}'))  # a string, not a number
+    assert coerced.is_error
+    assert "invalid arguments" in coerced.content

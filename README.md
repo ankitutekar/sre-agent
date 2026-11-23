@@ -8,7 +8,7 @@ The [incident fixtures](fixtures/) are the agent's test data: six clean incident
 
 ## Harness
 
-`src/sre_agent/harness/` is the agent's tool-use loop (plan step 1.3, [ADR 0008](https://github.com/ankitutekar/agent-gateway/blob/main/docs/adr/0008-agent-harness-and-model-path.md)): our own small loop over OpenRouter, with no framework and no vendor SDK. Each run has hard limits (turns, tokens), every way out has a stated reason, the final answer is validated in code, the provider is pinned (no fallbacks), and history is append-only. There are two model backends: Chat Completions (in use) and Anthropic's Messages format (a tested fallback).
+`src/sre_agent/harness/` is the agent's tool-use loop (plan step 1.3, [ADR 0008](https://github.com/ankitutekar/agent-gateway/blob/main/docs/adr/0008-agent-harness-and-model-path.md)): our own small loop over OpenRouter, with no framework and no vendor SDK. Each run has hard limits (turns, tokens), every way out has a stated reason, the final answer is validated in code, the provider is pinned (no fallbacks), and history is append-only. The model backends are in `src/sre_agent/models/`: OpenRouter's Chat Completions API format (in use) and Anthropic's Messages API format (a tested fallback). Both are JSON; they differ in field names and in how a conversation is laid out.
 
 Tests run offline: `make check`. They replay real responses recorded in `tests/recordings/openrouter/` and check that every request is byte-identical to the recorded one.
 

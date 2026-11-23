@@ -18,9 +18,13 @@ _TOOL_NAME = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
 
 
 class ToolArgs(BaseModel):
-    """Base for tool argument models: unknown fields are rejected, values are read-only."""
+    """Base for tool argument models: unknown fields are rejected, values are read-only.
 
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    `strict=True` turns off Pydantic's type coercion: the string "5" is not quietly
+    accepted as the number 5. What the model sent is checked, not reinterpreted.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
 
 
 class ToolError(Exception):

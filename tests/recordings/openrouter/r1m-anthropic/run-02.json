@@ -13,7 +13,7 @@
         "content": [
           {
             "type": "tool_use",
-            "id": "toolu_013ZBsDLu2ghHWP6jHVkLQGB",
+            "id": "toolu_01AmGetZXao9EUxV8M9SNK6r",
             "caller": {
               "type": "direct"
             },
@@ -24,7 +24,7 @@
           },
           {
             "type": "tool_use",
-            "id": "toolu_01NfdTi7xBAEK1dzYYHEbaSD",
+            "id": "toolu_012Eu1W38qfz9juBqnf1yH5k",
             "caller": {
               "type": "direct"
             },
@@ -40,13 +40,13 @@
         "content": [
           {
             "type": "tool_result",
-            "tool_use_id": "toolu_013ZBsDLu2ghHWP6jHVkLQGB",
+            "tool_use_id": "toolu_01AmGetZXao9EUxV8M9SNK6r",
             "content": "degraded",
             "is_error": false
           },
           {
             "type": "tool_result",
-            "tool_use_id": "toolu_01NfdTi7xBAEK1dzYYHEbaSD",
+            "tool_use_id": "toolu_012Eu1W38qfz9juBqnf1yH5k",
             "content": "team-payments",
             "is_error": false
           }
@@ -112,6 +112,7 @@
         "name": "final_answer",
         "description": "Submit your final answer. Call this once, on its own, when you are done. The run ends when a valid answer is accepted.",
         "input_schema": {
+          "additionalProperties": false,
           "description": "The toy agent's final answer.",
           "properties": {
             "service": {
@@ -144,14 +145,14 @@
   },
   "status": 200,
   "response": {
-    "id": "msg_011ChFkRKWmoLYFBo7eKr2cn",
+    "id": "msg_011ChKN2fPRwzRnUwfNha7KF",
     "type": "message",
     "role": "assistant",
     "container": null,
     "content": [
       {
         "type": "tool_use",
-        "id": "toolu_01573qveiCWvKWgoRHeqqbWk",
+        "id": "toolu_01Q6dVoGR2bYfDip9YS9AuTM",
         "caller": {
           "type": "direct"
         },
@@ -168,7 +169,7 @@
     "stop_details": null,
     "stop_sequence": null,
     "usage": {
-      "input_tokens": 900,
+      "input_tokens": 910,
       "output_tokens": 99,
       "output_tokens_details": {
         "thinking_tokens": 0
@@ -183,11 +184,11 @@
       "server_tool_use": null,
       "service_tier": "standard",
       "speed": "standard",
-      "cost": 0.00279,
+      "cost": 0.00281,
       "is_byok": false,
       "cost_details": {
-        "upstream_inference_cost": 0.00279,
-        "upstream_inference_prompt_cost": 0.0018,
+        "upstream_inference_cost": 0.00281,
+        "upstream_inference_prompt_cost": 0.00182,
         "upstream_inference_completions_cost": 0.00099
       }
     },

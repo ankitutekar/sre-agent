@@ -4,9 +4,8 @@ Shared by the live smoke test and the offline tests, so recorded responses repla
 against exactly the tool definitions that produced them.
 """
 
-from pydantic import BaseModel
-
 from sre_agent.harness import (
+    AnswerModel,
     LocalToolClient,
     Tool,
     ToolArgs,
@@ -50,7 +49,7 @@ class ServiceArgs(ToolArgs):
     service: str
 
 
-class Triage(BaseModel):
+class Triage(AnswerModel):
     """The toy agent's final answer."""
 
     service: str

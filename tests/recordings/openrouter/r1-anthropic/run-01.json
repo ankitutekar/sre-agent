@@ -76,6 +76,7 @@
           "name": "final_answer",
           "description": "Submit your final answer. Call this once, on its own, when you are done. The run ends when a valid answer is accepted.",
           "parameters": {
+            "additionalProperties": false,
             "description": "The toy agent's final answer.",
             "properties": {
               "service": {
@@ -107,9 +108,9 @@
   },
   "status": 200,
   "response": {
-    "id": "gen-1795249272-nGr4L01btVs3cf5H66H0",
+    "id": "gen-1795414191-x5oHx5DmCqCPo9ZOfRWW",
     "object": "chat.completion",
-    "created": 1795249272,
+    "created": 1795414191,
     "model": "anthropic/claude-sonnet-5.5",
     "provider": "Anthropic",
     "system_fingerprint": null,
@@ -129,7 +130,7 @@
             {
               "type": "function",
               "index": 0,
-              "id": "toolu_01GUAxQvwZN4kz3qUDfdKH4r",
+              "id": "toolu_01Cy2bmWSiYrefyEPTAU2YAu",
               "function": {
                 "name": "get_service_status",
                 "arguments": "{\"service\": \"payments-api\"}"
@@ -138,7 +139,7 @@
             {
               "type": "function",
               "index": 1,
-              "id": "toolu_01CqfL1xLDCt2TRVTGqqJRkn",
+              "id": "toolu_01DYefx1K5kVwaoWEnuH2sva",
               "function": {
                 "name": "get_owner",
                 "arguments": "{\"service\": \"payments-api\"}"
@@ -149,10 +150,10 @@
       }
     ],
     "usage": {
-      "prompt_tokens": 734,
+      "prompt_tokens": 744,
       "completion_tokens": 100,
-      "total_tokens": 834,
-      "cost": 0.002468,
+      "total_tokens": 844,
+      "cost": 0.002488,
       "is_byok": false,
       "prompt_tokens_details": {
         "cached_tokens": 0,
@@ -161,8 +162,8 @@
         "video_tokens": 0
       },
       "cost_details": {
-        "upstream_inference_cost": 0.002468,
-        "upstream_inference_prompt_cost": 0.001468,
+        "upstream_inference_cost": 0.002488,
+        "upstream_inference_prompt_cost": 0.001488,
         "upstream_inference_completions_cost": 0.001
       },
       "completion_tokens_details": {

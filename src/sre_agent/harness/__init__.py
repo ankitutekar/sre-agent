@@ -8,6 +8,7 @@ Import from here; the submodules are implementation detail.
 
 from sre_agent.harness.loop import (
     FINAL_ANSWER_TOOL,
+    AnswerModel,
     Limits,
     RunResult,
     StopReason,
@@ -44,6 +45,7 @@ from sre_agent.harness.trace import (
 
 __all__ = [
     "FINAL_ANSWER_TOOL",
+    "AnswerModel",
     "ApiFormat",
     "Limits",
     "LocalToolClient",
