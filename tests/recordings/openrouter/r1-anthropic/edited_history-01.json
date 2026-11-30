@@ -1,0 +1,184 @@
+{
+  "label": "r1-anthropic/edited_history",
+  "request": {
+    "model": "anthropic/claude-sonnet-5.5",
+    "messages": [
+      {
+        "role": "system",
+        "content": "You are a triage assistant. Use the tools to look things up; do not guess. When you know the answer, call final_answer."
+      },
+      {
+        "role": "user",
+        "content": "Users report checkout errors. Dependency map: checkout-web calls orders-api and payments-api; payments-api calls ledger-db; orders-api calls inventory-db. A degraded service is the root cause only if every service it calls is healthy. Plan which services to check and in what order before calling any tool, use as few tool calls as you can, then report the root-cause service, its status and its owner."
+      },
+      {
+        "role": "assistant",
+        "content": null,
+        "refusal": null,
+        "reasoning": "I'm mapping out the service dependencies first: checkout-web calls orders-api and payments-api, which in turn call inventory-db and ledger-db. A service only counts as the root cause if everything it depends on is healthy, so I'll work from the leaf services upward. I'm now figuring out how to narrow down the root cause.\n\nI'm weighing whether fewer tool calls could work, since checkout-web might itself be the root cause if it's degraded while its dependencies are healthy. I'll check the leaf services first and consider the minimum number of lookups needed.\n\nI'm weighing whether checking the leaf services first could settle things quickly, since a degraded leaf with no outgoing calls would be the root cause by default. The catch is that more than one leaf might be degraded, and sequencing the checks would trade parallelism for fewer calls, so I'm comparing the total number of lookups against how many rounds they'd take.\n\nI'm considering a bottom-up approach: checking the leaf services ledger-db and inventory-db first, since a degraded leaf would be a root cause candidate. I'm also questioning whether \"root cause\" should cover a down service as well as a degraded one, though the rule as stated only names degraded. I want to see what the data actually shows before settling that.\n\nI'm comparing a strategy that checks all five services in parallel against one that starts with the two leaf databases, since a degraded leaf with no outgoing calls would be a root cause by default. The open question is whether a second degraded service could muddy that, so I'm weighing the call count against the number of rounds.\n\nI'm still weighing whether the two leaf databases alone could settle the root cause, since a degraded leaf calls nothing and so would qualify by default. Checking all five services is more certain, but I'm trying to keep the call count down, and the open question is whether a second degraded service could blur the answer.\n\nI'm comparing the adaptive route against a fixed five-call parallel check. Starting with the two leaf databases could end things early, since a degraded leaf has no dependencies to fail. If both leaves are healthy, though, I'd need to work up through the mid-level services and then checkout-web, which means more rounds in the worst case.\n\nI'm weighing a top-down option too: checking checkout-web first. Even if it looks healthy, users are still seeing checkout errors, so I'd still need to look downstream.\n\n",
+        "reasoning_details": [
+          {
+            "type": "reasoning.text",
+            "text": "I'm mapping out the service dependencies first: checkout-web calls orders-api and payments-api, which in turn call inventory-db and ledger-db. A service only counts as the root cause if everything it depends on is healthy, so I'll work from the leaf services upward. I'm now figuring out how to narrow down the root cause.\n\nI'm weighing whether fewer tool calls could work, since checkout-web might itself be the root cause if it's degraded while its dependencies are healthy. I'll check the leaf services first and consider the minimum number of lookups needed.\n\nI'm weighing whether checking the leaf services first could settle things quickly, since a degraded leaf with no outgoing calls would be the root cause by default. The catch is that more than one leaf might be degraded, and sequencing the checks would trade parallelism for fewer calls, so I'm comparing the total number of lookups against how many rounds they'd take.\n\nI'm considering a bottom-up approach: checking the leaf services ledger-db and inventory-db first, since a degraded leaf would be a root cause candidate. I'm also questioning whether \"root cause\" should cover a down service as well as a degraded one, though the rule as stated only names degraded. I want to see what the data actually shows before settling that.\n\nI'm comparing a strategy that checks all five services in parallel against one that starts with the two leaf databases, since a degraded leaf with no outgoing calls would be a root cause by default. The open question is whether a second degraded service could muddy that, so I'm weighing the call count against the number of rounds.\n\nI'm still weighing whether the two leaf databases alone could settle the root cause, since a degraded leaf calls nothing and so would qualify by default. Checking all five services is more certain, but I'm trying to keep the call count down, and the open question is whether a second degraded service could blur the answer.\n\nI'm comparing the adaptive route against a fixed five-call parallel check. Starting with the two leaf databases could end things early, since a degraded leaf has no dependencies to fail. If both leaves are healthy, though, I'd need to work up through the mid-level services and then checkout-web, which means more rounds in the worst case.\n\nI'm weighing a top-down option too: checking checkout-web first. Even if it looks healthy, users are still seeing checkout errors, so I'd still need to look downstream.\n\n (edited)",
+            "format": "anthropic-claude-v1",
+            "index": 0,
+            "signature": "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.eyJlbmRwb2ludF9zbHVnIjoiYW50aHJvcGljL2NsYXVkZS1zb25uZXQtNS41LTIwMjYwOTI4fGFudGhyb3BpYyJ9"
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": "Continue."
+      }
+    ],
+    "max_tokens": 1024,
+    "reasoning": {
+      "effort": "max",
+      "enabled": true
+    },
+    "provider": {
+      "only": [
+        "anthropic"
+      ],
+      "allow_fallbacks": false,
+      "require_parameters": true,
+      "data_collection": "deny"
+    },
+    "tools": [
+      {
+        "type": "function",
+        "function": {
+          "name": "get_service_status",
+          "description": "Current health of a service: healthy, degraded or down.",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "service": {
+                "title": "Service",
+                "type": "string"
+              }
+            },
+            "required": [
+              "service"
+            ],
+            "title": "ServiceArgs",
+            "type": "object"
+          },
+          "strict": true
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "get_owner",
+          "description": "The team that owns a service.",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "service": {
+                "title": "Service",
+                "type": "string"
+              }
+            },
+            "required": [
+              "service"
+            ],
+            "title": "ServiceArgs",
+            "type": "object"
+          },
+          "strict": true
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "final_answer",
+          "description": "Submit your final answer. Call this once, on its own, when you are done. The run ends when a valid answer is accepted.",
+          "parameters": {
+            "additionalProperties": false,
+            "description": "The toy agent's final answer.",
+            "properties": {
+              "service": {
+                "title": "Service",
+                "type": "string"
+              },
+              "status": {
+                "title": "Status",
+                "type": "string"
+              },
+              "owner": {
+                "title": "Owner",
+                "type": "string"
+              }
+            },
+            "required": [
+              "service",
+              "status",
+              "owner"
+            ],
+            "title": "Triage",
+            "type": "object"
+          },
+          "strict": true
+        }
+      }
+    ],
+    "tool_choice": "auto"
+  },
+  "status": 200,
+  "response": {
+    "id": "gen-1795414227-YlFhY5ICEviWH5ebQR0q",
+    "object": "chat.completion",
+    "created": 1795414227,
+    "model": "anthropic/claude-sonnet-5.5",
+    "provider": "Anthropic",
+    "system_fingerprint": null,
+    "service_tier": "default",
+    "choices": [
+      {
+        "index": 0,
+        "logprobs": null,
+        "finish_reason": "length",
+        "native_finish_reason": "max_tokens",
+        "message": {
+          "role": "assistant",
+          "content": null,
+          "refusal": null,
+          "reasoning": "I'm planning to answer \"Continue\" by laying out the approach briefly and then making the tool calls. My reasoning is that a degraded leaf service is automatically a root cause, while a degraded service only qualifies if all its downstream calls are healthy, so the status of all five services can be checked independently. The owner lookup depends on knowing the root cause, so it has to wait until after that.\n\nI'm weighing two approaches: checking all five statuses at once for six calls total, or going bottom-up through the leaves first, which could finish in as few as three. If a degraded leaf already meets the root-cause rule, that might settle it without checking the rest, though I'm unsure how to treat a leaf that is down rather than degraded.\n\nI'm weighing whether to check all five service statuses in one parallel batch, or go bottom-up from the leaves so I might finish in fewer calls. If the leaves are both healthy, I'd then check orders-api and payments-api before falling back to checkout-web.\n\nI'm weighing whether to check the two leaf services first, since a degraded leaf with no downstream calls would qualify as the root cause on its own, which could settle things in three calls. The catch is that if both leaves are unhealthy, I'd have two candidates when the question asks for one.\n\n",
+          "reasoning_details": [
+            {
+              "type": "reasoning.text",
+              "text": "I'm planning to answer \"Continue\" by laying out the approach briefly and then making the tool calls. My reasoning is that a degraded leaf service is automatically a root cause, while a degraded service only qualifies if all its downstream calls are healthy, so the status of all five services can be checked independently. The owner lookup depends on knowing the root cause, so it has to wait until after that.\n\nI'm weighing two approaches: checking all five statuses at once for six calls total, or going bottom-up through the leaves first, which could finish in as few as three. If a degraded leaf already meets the root-cause rule, that might settle it without checking the rest, though I'm unsure how to treat a leaf that is down rather than degraded.\n\nI'm weighing whether to check all five service statuses in one parallel batch, or go bottom-up from the leaves so I might finish in fewer calls. If the leaves are both healthy, I'd then check orders-api and payments-api before falling back to checkout-web.\n\nI'm weighing whether to check the two leaf services first, since a degraded leaf with no downstream calls would qualify as the root cause on its own, which could settle things in three calls. The catch is that if both leaves are unhealthy, I'd have two candidates when the question asks for one.\n\n",
+              "format": "anthropic-claude-v1",
+              "index": 0,
+              "signature": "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.eyJlbmRwb2ludF9zbHVnIjoiYW50aHJvcGljL2NsYXVkZS1zb25uZXQtNS41LTIwMjYwOTI4fGFudGhyb3BpYyJ9"
+            }
+          ]
+        }
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 2860,
+      "completion_tokens": 1024,
+      "total_tokens": 3884,
+      "cost": 0.01596,
+      "is_byok": false,
+      "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+      },
+      "cost_details": {
+        "upstream_inference_cost": 0.01596,
+        "upstream_inference_prompt_cost": 0.00572,
+        "upstream_inference_completions_cost": 0.01024
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 1024,
+        "image_tokens": 0,
+        "audio_tokens": 0
+      }
+    }
+  }
+}

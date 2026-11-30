@@ -1,0 +1,141 @@
+{
+  "label": "cross/cross_route",
+  "request": {
+    "model": "anthropic/claude-sonnet-5.5",
+    "max_tokens": 1024,
+    "messages": [
+      {
+        "role": "user",
+        "content": "Users report checkout errors. Dependency map: checkout-web calls orders-api and payments-api; payments-api calls ledger-db; orders-api calls inventory-db. A degraded service is the root cause only if every service it calls is healthy. Plan which services to check and in what order before calling any tool, use as few tool calls as you can, then report the root-cause service, its status and its owner."
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "thinking",
+            "thinking": "I'm mapping out the dependencies first: checkout-web depends on orders-api and payments-api, which in turn rely on inventory-db and ledger-db. A degraded service only counts as the root cause if everything it calls is healthy, so I'll check the services I can run in parallel and work out which one is the actual source of the checkout errors.\n\nI'm weighing how to find the root cause with the fewest tool calls. Leaf services like ledger-db and inventory-db can be the root cause on their own, while orders-api, payments-api, and checkout-web only qualify if everything beneath them is healthy. Checking all five statuses in parallel and then fetching the owner of the culprit looks like the cheapest route, since I can't tell the answer without those statuses.\n\nI'm weighing whether all five services really need checking, or whether I can cut the number of calls by starting from checkout-web and walking down the dependencies. Since the services are independent for the status lookups, I'll lean toward batching them together rather than waiting on each result in turn.\n\nI'm settling on checking all five statuses in one parallel round, then fetching the owner of whichever service turns out to be the root cause. That's six calls total, and I can't see a way to cut it without asking owners for every candidate, which would cost more.\n\nI'm now asking whether fewer status checks could work. A leaf service like ledger-db or inventory-db would be the root cause on its own if it's degraded, but I'd still have to rule out the others, and I'm weighing whether the extra rounds of sequential checks are worth the savings in calls.\n\nI'm comparing an adaptive top-down walk from checkout-web against the fixed batch of five status checks. The batch caps the worst case at six calls, since any service could be the root cause, so that bound is the number to beat.\n\nI'm now comparing a bottom-up walk against the five-check batch. Starting from the leaves, I could stop after three calls if ledger-db or inventory-db is degraded, though a fully healthy leaf path could take up to six.\n\nI'm weighing a bottom-up walk from the leaf services, which could stop early at three calls if a leaf is degraded, against the parallel batch that always costs six. The cost of the walk is that it needs more rounds, even though the worst case still comes to six calls.\n\n",
+            "signature": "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.eyJlbmRwb2ludF9zbHVnIjoiYW50aHJvcGljL2NsYXVkZS1zb25uZXQtNS41LTIwMjYwOTI4fGFudGhyb3BpYyJ9"
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": "Continue."
+      }
+    ],
+    "output_config": {
+      "effort": "max"
+    },
+    "provider": {
+      "only": [
+        "amazon-bedrock"
+      ],
+      "allow_fallbacks": false,
+      "require_parameters": true,
+      "data_collection": "deny",
+      "zdr": true
+    },
+    "system": "You are a triage assistant. Use the tools to look things up; do not guess. When you know the answer, call final_answer.",
+    "thinking": {
+      "type": "adaptive",
+      "display": "summarized"
+    },
+    "tools": [
+      {
+        "name": "get_service_status",
+        "description": "Current health of a service: healthy, degraded or down.",
+        "input_schema": {
+          "additionalProperties": false,
+          "properties": {
+            "service": {
+              "title": "Service",
+              "type": "string"
+            }
+          },
+          "required": [
+            "service"
+          ],
+          "title": "ServiceArgs",
+          "type": "object"
+        },
+        "strict": true
+      },
+      {
+        "name": "get_owner",
+        "description": "The team that owns a service.",
+        "input_schema": {
+          "additionalProperties": false,
+          "properties": {
+            "service": {
+              "title": "Service",
+              "type": "string"
+            }
+          },
+          "required": [
+            "service"
+          ],
+          "title": "ServiceArgs",
+          "type": "object"
+        },
+        "strict": true
+      },
+      {
+        "name": "final_answer",
+        "description": "Submit your final answer. Call this once, on its own, when you are done. The run ends when a valid answer is accepted.",
+        "input_schema": {
+          "additionalProperties": false,
+          "description": "The toy agent's final answer.",
+          "properties": {
+            "service": {
+              "title": "Service",
+              "type": "string"
+            },
+            "status": {
+              "title": "Status",
+              "type": "string"
+            },
+            "owner": {
+              "title": "Owner",
+              "type": "string"
+            }
+          },
+          "required": [
+            "service",
+            "status",
+            "owner"
+          ],
+          "title": "Triage",
+          "type": "object"
+        },
+        "strict": true
+      }
+    ],
+    "tool_choice": {
+      "type": "auto"
+    }
+  },
+  "status": 400,
+  "response": {
+    "type": "error",
+    "error": {
+      "type": "invalid_request_error",
+      "message": "Your request contains encrypted reasoning or compaction content that can only be processed by the provider that created it (anthropic) or by azure/global, claude-on-aws, azure/us, but your request's provider.only preference excludes all of them. Allow one of them or start a new conversation without the encrypted items.",
+      "error_type": "invalid_request"
+    },
+    "request_id": "gen-1795414294-mUFh0kr7TSNvedtZf8PK",
+    "metadata": {
+      "pinned_provider_slug": "anthropic",
+      "accepting_provider_slugs": "azure/global,claude-on-aws,anthropic,azure/us",
+      "excluding_preferences": [
+        "request_only"
+      ],
+      "routing_funnel": [
+        {
+          "step": "Initial Endpoints",
+          "endpoint_count": 10
+        }
+      ],
+      "failed_routing_step": "Filter by Encrypted Payload Endpoint"
+    }
+  }
+}
