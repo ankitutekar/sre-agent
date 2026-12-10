@@ -23,6 +23,7 @@ from sre_agent.harness import AnswerModel, HeaderSource, RunResult
 
 SERVICE_NAME = "sre-agent"
 AGENT_HEADER = "x-agent-id"
+SCENARIO_HEADER = "x-scenario"  # the same name as sre_agent.tools.SCENARIO_HEADER
 # GenAI attribute names, pinned here as in agent-gateway (schema 1.45.0): the conventions
 # are experimental and moving to their own repository.
 GEN_AI_OPERATION_NAME = "gen_ai.operation.name"
@@ -40,13 +41,20 @@ def trace_headers() -> dict[str, str]:
     return carrier
 
 
-def gateway_headers(agent_id: str) -> HeaderSource:
-    """Headers for every call through the gateway: the agent's label and the trace context.
+def gateway_headers(agent_id: str, scenario: str | None = None) -> HeaderSource:
+    """Headers for every call through the gateway: the agent's label, the trace context and,
+    in fixture mode, the run's scenario.
 
     The label is just that: the gateway records it but trusts nothing it says (Phase 3
-    replaces it with a token).
+    replaces it with a token). The scenario is set here, by the agent's code from the run's
+    start command; the model never sees it and can't change it (ADR 0012). Until the
+    gateway sets it from the agent's identity (3.2/3.3), compromised agent code could send
+    another one: an accepted risk.
     """
-    return lambda: {AGENT_HEADER: agent_id, **trace_headers()}
+    fixed = {AGENT_HEADER: agent_id}
+    if scenario is not None:
+        fixed[SCENARIO_HEADER] = scenario
+    return lambda: {**fixed, **trace_headers()}
 
 
 @contextmanager

@@ -29,6 +29,16 @@ From step 1.5 the agent can run behind [agent-gateway](https://github.com/ankitu
 - `McpToolClient` (`src/sre_agent/harness/mcp_client.py`): the harness's tools over MCP (revision 2026-07-28), in plain `httpx`, checked against the real MCP SDK server in the tests.
 - `OpenRouterClient.via_gateway(...)`: the same model client, pointed at the gateway, with no key.
 - `src/sre_agent/telemetry.py`: one root span per run, with its trace context on every call.
-- `scripts/toy_tool_server.py`: the toy tools as an MCP server, answering only the host names it is told to.
+- `scripts/run_via_gateway.py --scenario <id>`: a short probe run through the gateway (a stand-in until step 2.2 writes the real prompt).
 
-The image (`Dockerfile`) runs either the agent or the toy tool server; the gateway repo's `compose.yaml` runs the whole system.
+The image (`Dockerfile`) runs either the agent or the tool server; the gateway repo's `compose.yaml` runs the whole system.
+
+## The tool server
+
+From step 2.1 the agent's tools live in an MCP server, `src/sre_agent/tools/` (run it with `python -m sre_agent.tools`; design in agent-gateway [ADR 0012](https://github.com/ankitutekar/agent-gateway/blob/main/docs/adr/0012-sre-tool-design.md)).
+
+- **Read tools:** `query_requests`, `query_dependencies`, `query_traces`, `get_metrics`, `list_recent_deploys`, `list_runbooks`, `get_runbook`, `get_alert`, `get_ticket`. **Change tools:** `restart_app`, `scale_app`: in fixture mode they change nothing and append a line to the action log (`ACTION_LOG_PATH`), which the evals read.
+- Tools read through an `IncidentSource` (`source.py`). `FixtureSource` answers from `fixtures/`; an Azure source replaces it in Phase 6 with the same tools and output shapes.
+- The run's scenario comes from the `X-Scenario` header on each request, never from a tool argument. The server keeps no state between requests.
+- Every argument is bounded, and every result is capped. The caps are environment variables (`settings.py`); a bad value stops the server at start-up.
+- `scripts/probe_tools.py --scenario <id>`: acceptance checks through the gateway, no model needed.
