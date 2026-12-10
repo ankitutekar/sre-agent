@@ -15,8 +15,10 @@ from sre_agent.harness.loop import (
     offered_tools,
     run_agent,
 )
+from sre_agent.harness.mcp_client import McpToolClient, ToolServerError
 from sre_agent.harness.messages import (
     ApiFormat,
+    HeaderSource,
     Message,
     ModelTurn,
     SystemMessage,
@@ -47,8 +49,10 @@ __all__ = [
     "FINAL_ANSWER_TOOL",
     "AnswerModel",
     "ApiFormat",
+    "HeaderSource",
     "Limits",
     "LocalToolClient",
+    "McpToolClient",
     "Message",
     "MissingAPIKeyError",
     "ModelCallEvent",
@@ -70,6 +74,7 @@ __all__ = [
     "ToolClient",
     "ToolError",
     "ToolResult",
+    "ToolServerError",
     "ToolSpec",
     "TraceHook",
     "Usage",

@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from sre_agent.harness.messages import ToolCall, ToolResult, ToolSpec
 
-_TOOL_NAME = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
+TOOL_NAME = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
 
 
 class ToolArgs(BaseModel):
@@ -60,7 +60,7 @@ class Tool[A: ToolArgs]:
     fn: Callable[[A], str | BaseModel]
 
     def __post_init__(self) -> None:
-        if not _TOOL_NAME.match(self.name):
+        if not TOOL_NAME.match(self.name):
             raise ValueError(f"invalid tool name {self.name!r}: use 1-64 of [a-zA-Z0-9_-]")
 
     def spec(self) -> ToolSpec:

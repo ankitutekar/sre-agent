@@ -5,6 +5,7 @@ history. Claude 5.5 rejects edited history, and an audit trail is only useful if
 nobody rewrites it (ADR 0008).
 """
 
+from collections.abc import Callable, Mapping
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, JsonValue
@@ -53,6 +54,11 @@ class ToolResult(_Record):
     name: str
     content: str
     is_error: bool = False
+
+
+# Extra HTTP headers for each request (the agent label, trace context), computed per call so
+# the trace context is the current one. Used by the model and MCP clients.
+type HeaderSource = Callable[[], Mapping[str, str]]
 
 
 class ToolSpec(_Record):

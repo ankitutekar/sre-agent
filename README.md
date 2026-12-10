@@ -21,3 +21,14 @@ Remove-Item Env:OPENROUTER_API_KEY
 ```
 
 Without `--live` it only describes what it would do. It rewrites the recordings; commit them after a deliberate change to what goes over the wire.
+
+## Through the gateway
+
+From step 1.5 the agent can run behind [agent-gateway](https://github.com/ankitutekar/agent-gateway) ([ADR 0011](https://github.com/ankitutekar/agent-gateway/blob/main/docs/adr/0011-pass-through-gateway.md)): model calls and tool calls both go to the gateway, which adds the OpenRouter key on the way out. The agent holds no key, and `scripts/run_via_gateway.py` refuses to start if it finds one.
+
+- `McpToolClient` (`src/sre_agent/harness/mcp_client.py`): the harness's tools over MCP (revision 2026-07-28), in plain `httpx`, checked against the real MCP SDK server in the tests.
+- `OpenRouterClient.via_gateway(...)`: the same model client, pointed at the gateway, with no key.
+- `src/sre_agent/telemetry.py`: one root span per run, with its trace context on every call.
+- `scripts/toy_tool_server.py`: the toy tools as an MCP server, answering only the host names it is told to.
+
+The image (`Dockerfile`) runs either the agent or the toy tool server; the gateway repo's `compose.yaml` runs the whole system.

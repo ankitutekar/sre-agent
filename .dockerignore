@@ -1,0 +1,21 @@
+# Secrets first: anything copied into an image layer stays readable in that image.
+.env
+.env.*
+*.pem
+*.pfx
+*.key
+
+# Not needed in the image
+.git/
+.github/
+.claude/
+.venv/
+**/__pycache__/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+docs/
+tests/
+fixtures/
+Makefile
+CLAUDE.md

@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, JsonValue, SecretStr, ValidationErro
 
 from sre_agent.harness.messages import (
     ApiFormat,
+    HeaderSource,
     Message,
     ModelTurn,
     SystemMessage,
@@ -32,6 +33,8 @@ from sre_agent.harness.model_client import (
 )
 
 BASE_URL = "https://openrouter.ai/api/v1"
+# Under the gateway (step 1.5, ADR 0011 in agent-gateway), the same API is at this path.
+GATEWAY_PATH = "/openrouter/api/v1"
 API_KEY_ENV = "OPENROUTER_API_KEY"
 SONNET_5_5 = "anthropic/claude-sonnet-5.5"
 _MAX_ERROR_DETAIL = 300
@@ -149,16 +152,20 @@ class OpenRouterBackend(ABC):
     def __init__(
         self,
         *,
-        api_key: SecretStr,
+        api_key: SecretStr | None,
         route: Route,
         http: httpx.Client | None = None,
         timeout_s: float = 60.0,
         base_url: str = BASE_URL,
+        headers: HeaderSource = dict,
     ) -> None:
-        if not api_key.get_secret_value():
+        if api_key is not None and not api_key.get_secret_value():
             raise MissingAPIKeyError("the API key is empty")
+        if api_key is None and base_url == BASE_URL:
+            raise MissingAPIKeyError("calling OpenRouter directly needs a key; use via_gateway")
         self.route = route
-        self._api_key = api_key
+        self._api_key = api_key  # None under the gateway: the gateway adds its own key
+        self._headers = headers
         # Passing `http` in lets tests use httpx.MockTransport: no network, no key.
         self._http = http if http is not None else httpx.Client()
         self._timeout_s = timeout_s
@@ -179,6 +186,31 @@ class OpenRouterBackend(ABC):
         if not key:
             raise MissingAPIKeyError(f"{API_KEY_ENV} is not set")
         return cls(api_key=SecretStr(key), route=route, http=http, timeout_s=timeout_s)
+
+    @classmethod
+    def via_gateway(
+        cls,
+        gateway_url: str,
+        *,
+        route: Route,
+        headers: HeaderSource = dict,
+        http: httpx.Client | None = None,
+        timeout_s: float = 60.0,
+    ) -> Self:
+        """A client that sends model calls to the gateway, which adds the key on the way
+        out. The agent holds no key at all (key isolation, ADR 0011 in agent-gateway).
+
+        ``headers`` supplies per-call headers: the agent label and trace context.
+        """
+        base_url = gateway_url.rstrip("/") + GATEWAY_PATH
+        return cls(
+            api_key=None,
+            route=route,
+            http=http,
+            timeout_s=timeout_s,
+            base_url=base_url,
+            headers=headers,
+        )
 
     def __repr__(self) -> str:
         return f"{type(self).__name__}(route={self.route!r})"  # never the key
@@ -203,7 +235,9 @@ class OpenRouterBackend(ABC):
                     f"this backend speaks {self.api_format}"
                 )
         body = self.build_body(messages, tools, max_tokens=max_tokens)
-        headers = {"Authorization": f"Bearer {self._api_key.get_secret_value()}"}
+        headers = dict(self._headers())
+        if self._api_key is not None:
+            headers["Authorization"] = f"Bearer {self._api_key.get_secret_value()}"
         try:
             response = self._http.post(
                 self._url, json=body, headers=headers, timeout=self._timeout_s
