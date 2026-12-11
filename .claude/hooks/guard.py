@@ -227,6 +227,9 @@ def _split_segments(text: str) -> list[tuple[str, bool]]:
         elif char in "'\"":
             quote = char
             buf.append(char)
+        elif char == "&" and text[i - 1 : i] in (">", "<"):
+            # Part of a redirection (2>&1, >&2), not a separator: keep it in the segment.
+            buf.append(char)
         elif char in ";&|\n(){}`":
             segments.append(("".join(buf), piped))
             buf = []
@@ -312,7 +315,33 @@ def _check_segment(segment: str, cwd: str | None, depth: int, piped: bool) -> De
     secret = _deny(f"Touches {label}; the agent never reads or writes secrets.") if label else None
     if any(t.lower().startswith("env:") for t in tokens):
         secret = _deny("Reads environment variables, which may hold secrets.")
-    return _worst([secret, _check_command(tokens, cwd, depth, piped)])
+    command = _without_harmless_redirections(tokens)
+    return _worst([secret, _check_command(command, cwd, depth, piped)])
+
+
+# Redirections that change nothing on disk: merging streams (2>&1, >&2) and discarding
+# output (2>/dev/null, >$null). They are not arguments, so the command rules skip them.
+# Redirections that write to a file stay in: the secret-file check above still sees them.
+_STREAM_MERGE = re.compile(r"^\d*[<>]&\d+-?$")
+_TO_NULL = re.compile(r"^\d*>>?(/dev/null|\$null)$", re.IGNORECASE)
+_REDIRECT_OP = re.compile(r"^\d*>>?$")
+_NULL_TARGETS = frozenset({"/dev/null", "$null"})
+
+
+def _without_harmless_redirections(tokens: list[str]) -> list[str]:
+    kept: list[str] = []
+    i = 0
+    while i < len(tokens):
+        token = tokens[i]
+        following = tokens[i + 1].lower() if i + 1 < len(tokens) else ""
+        if _STREAM_MERGE.match(token) or _TO_NULL.match(token):
+            i += 1
+        elif _REDIRECT_OP.match(token) and following in _NULL_TARGETS:
+            i += 2  # "2> /dev/null", written with a space
+        else:
+            kept.append(token)
+            i += 1
+    return kept
 
 
 def _check_command(

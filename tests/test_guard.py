@@ -84,6 +84,19 @@ SHELL_CASES = [
     ("make check", None),
     ("make tf-check", None),
     ("make up", "ask"),
+    # Harmless redirections are not arguments (2>&1 was read as a make target "2>")
+    ("make check 2>&1 | tail -4", None),
+    ('make check 2>&1 | grep -E "passed|failed" | head', None),
+    ("cd ../sre-agent && make check 2>&1 | tail -25", None),
+    ("make check 2>/dev/null", None),
+    ("make check 2> /dev/null", None),
+    ("make check >&2", None),
+    ("make test 2>$null", None),
+    ("make up 2>&1", "ask"),
+    ("terraform apply 2>&1 | tail", "deny"),
+    ("make check 2>&1; az login", "deny"),
+    ("make check > out.txt", "ask"),  # a write to a file is still an argument to the rules
+    ("make check 2>&1 > .env", "deny"),
     # Secret files through the shell
     ("cat infra/bootstrap/terraform.tfvars", "deny"),
     ("cat infra/bootstrap/terraform.tfvars.example", None),
