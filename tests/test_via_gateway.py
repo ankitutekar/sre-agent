@@ -177,3 +177,23 @@ def test_the_runner_fails_closed_when_the_gateway_is_down(
     # Nothing listens on this port: the agent must stop, not look for another route.
     assert run_via_gateway({"GATEWAY_URL": "http://127.0.0.1:9"}) == 1
     assert "FAILED before the run" in capsys.readouterr().out
+
+
+# --- The run's scenario (step 2.1) ---
+
+
+def test_the_scenario_header_is_added_by_code_and_matches_the_server() -> None:
+    from sre_agent.telemetry import SCENARIO_HEADER as SENT
+    from sre_agent.tools import SCENARIO_HEADER as READ
+
+    assert SENT == READ  # the agent sends the header the tool server reads
+    headers = gateway_headers("sre-agent", scenario="bad-deploy")()
+    assert headers == {"x-agent-id": "sre-agent", "x-scenario": "bad-deploy"}
+
+
+def test_the_runner_takes_the_scenario_from_its_command_line(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    env = {"GATEWAY_URL": "http://127.0.0.1:9"}
+    assert run_via_gateway(env, ["--scenario", "memory-leak"]) == 1  # gateway down
+    assert "FAILED before the run" in capsys.readouterr().out

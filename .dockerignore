@@ -16,6 +16,5 @@
 .mypy_cache/
 docs/
 tests/
-fixtures/
 Makefile
 CLAUDE.md

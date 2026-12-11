@@ -1,54 +1,35 @@
 """McpToolClient: a contract test against the real MCP SDK server, plus unit tests.
 
-The contract tests start the toy tool server (scripts/toy_tool_server.py, the MCP SDK's
-own server) on a free local port in a background thread, and point our plain-httpx client
-at it. If our client gets the 2026-07-28 protocol wrong, the real server says so.
+The contract tests start the real SRE tool server (sre_agent.tools, the MCP SDK's own
+server) on a free local port in a background thread, and point our plain-httpx client at
+it. If our client gets the 2026-07-28 protocol wrong, the real server says so.
 """
 
 import json
-import threading
-import time
 from collections.abc import Callable, Iterator
+from pathlib import Path
 
 import httpx
 import pytest
-import uvicorn
 
 from harness_fakes import ScriptedModel, final, turn
 from sre_agent.harness import McpToolClient, StopReason, ToolCall, ToolServerError, run_agent
+from sre_agent.tools import SCENARIO_HEADER
+from tool_server_helpers import RunningServer, tool_server_app
 from toy_agent import EXPECTED, SYSTEM, TASK, Triage
-from toy_tool_server import build_app
 
-
-class _Server:
-    """A uvicorn server in a background thread, on a free port."""
-
-    def __init__(self, allowed_hosts: list[str]) -> None:
-        config = uvicorn.Config(
-            build_app(allowed_hosts), host="127.0.0.1", port=0, log_level="warning"
-        )
-        self._server = uvicorn.Server(config)
-        self._thread = threading.Thread(target=self._server.run, daemon=True)
-
-    def __enter__(self) -> str:
-        self._thread.start()
-        deadline = time.monotonic() + 10
-        while not self._server.started:
-            if time.monotonic() > deadline:
-                raise RuntimeError("toy tool server did not start")
-            time.sleep(0.02)
-        port = self._server.servers[0].sockets[0].getsockname()[1]
-        return f"http://127.0.0.1:{port}/mcp"
-
-    def __exit__(self, *exc: object) -> None:
-        self._server.should_exit = True
-        self._thread.join(10)
+SCENARIO = {SCENARIO_HEADER: "bad-deploy"}
 
 
 @pytest.fixture(scope="module")
-def server_url() -> Iterator[str]:
-    with _Server(["127.0.0.1:*"]) as url:
+def server_url(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
+    log = tmp_path_factory.mktemp("actions") / "actions.jsonl"
+    with RunningServer(tool_server_app(log)) as url:
         yield url
+
+
+def _client(url: str) -> McpToolClient:
+    return McpToolClient(url, headers=lambda: dict(SCENARIO))
 
 
 def _call(name: str, arguments: str) -> ToolCall:
@@ -59,36 +40,33 @@ def _call(name: str, arguments: str) -> ToolCall:
 
 
 def test_tools_are_listed_and_made_strict(server_url: str) -> None:
-    specs = McpToolClient(server_url).list_tools()
-    assert [s.name for s in specs] == ["get_service_status", "get_owner"]
-    owner = specs[1]
-    assert owner.description == "The team that owns a service."
-    assert owner.parameters["required"] == ["service"]
+    specs = {s.name: s for s in _client(server_url).list_tools()}
+    assert "get_runbook" in specs
+    runbook = specs["get_runbook"]
+    assert runbook.description.startswith("The full text (Markdown) of one runbook")
+    assert runbook.parameters["required"] == ["name"]
     # Added by our client: strict mode needs it, and it only narrows what the model may send.
-    assert owner.parameters["additionalProperties"] is False
+    assert runbook.parameters["additionalProperties"] is False
 
 
 def test_a_call_returns_the_tools_output(server_url: str) -> None:
-    result = McpToolClient(server_url).call(_call("get_owner", '{"service": "payments-api"}'))
-    assert (result.content, result.is_error, result.tool_call_id) == (
-        "team-payments",
-        False,
-        "call_1",
-    )
+    result = _client(server_url).call(_call("get_runbook", '{"name": "high-error-rate"}'))
+    assert (result.is_error, result.tool_call_id) == (False, "call_1")
+    assert result.content.startswith("#")
 
 
 def test_a_tool_failure_is_an_error_result(server_url: str) -> None:
-    result = McpToolClient(server_url).call(_call("get_owner", '{"service": "nope"}'))
+    result = _client(server_url).call(_call("get_runbook", '{"name": "nope"}'))
     assert result.is_error
-    assert "no such service 'nope'" in result.content  # expected error: message kept
+    assert "no runbook named 'nope'" in result.content  # expected error: message kept
 
 
 def test_the_whole_loop_runs_over_mcp(server_url: str) -> None:
-    svc = '{"service": "payments-api"}'
-    model = ScriptedModel([turn(calls=[("get_service_status", svc), ("get_owner", svc)]), final()])
+    calls = [("get_alert", "{}"), ("query_traces", json.dumps({"min_severity": 3}))]
+    model = ScriptedModel([turn(calls=calls), final()])
     result = run_agent(
         model=model,
-        tools=McpToolClient(server_url),
+        tools=_client(server_url),
         system=SYSTEM,
         task=TASK,
         answer_model=Triage,
@@ -97,11 +75,12 @@ def test_the_whole_loop_runs_over_mcp(server_url: str) -> None:
     assert result.answer == EXPECTED
 
 
-def test_the_server_refuses_a_host_it_was_not_told_about() -> None:
+def test_the_server_refuses_a_host_it_was_not_told_about(tmp_path: Path) -> None:
     # As in Compose: the server allows only "sre-tools"; called as 127.0.0.1, it answers
     # 421 to the very first request, and our client fails before any run starts.
-    with _Server(["sre-tools:*"]) as url, pytest.raises(ToolServerError, match="HTTP 421"):
-        McpToolClient(url).list_tools()
+    app = tool_server_app(tmp_path / "a.jsonl", allowed_hosts=["sre-tools:*"])
+    with RunningServer(app) as url, pytest.raises(ToolServerError, match="HTTP 421"):
+        _client(url).list_tools()
 
 
 # --- Unit tests: a fake server ---
