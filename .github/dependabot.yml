@@ -1,0 +1,22 @@
+# Dependabot proposes dependency updates as pull requests (ADR 0013).
+# Cooldown: a new release must be 7 days old before Dependabot proposes it, so a
+# malicious or broken release has time to be caught and pulled first. It applies to
+# version updates only: security fixes are proposed straight away.
+version: 2
+updates:
+  - package-ecosystem: "uv"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      dev-tools:
+        dependency-type: "development"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
