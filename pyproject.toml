@@ -23,6 +23,11 @@ dev = [
     "types-pyyaml==6.0.12.20261122",
 ]
 
+[tool.uv]
+# Wheels only: refuse to build any dependency from source, because building runs the
+# package's own code at install time. Our own project is still built (ADR 0013).
+no-build = true
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
