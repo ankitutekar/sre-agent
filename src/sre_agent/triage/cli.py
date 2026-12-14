@@ -6,11 +6,12 @@
 - Model and tool calls both go through the gateway; the agent holds no API key and
   refuses to start if one is in its environment (key isolation, ADR 0011).
 - The scenario is chosen here and sent in X-Scenario; the model never sees it (ADR 0012).
-- Each run is saved under ``<out>/<trace id>/``: ``transcript.json`` (the whole
+- Each run is saved under ``<out>/<run id>/``: ``transcript.json`` (the whole
   conversation) and ``answer.json`` (the answer, the computed ``needs_human`` and the
-  evidence check). The folder name is the run's trace ID, so a saved run leads straight
-  to its trace. Transcripts hold tool output and model text: they stay on this machine
-  and never go into telemetry.
+  evidence check). The run ID is the run's trace ID, so a saved run leads straight to its
+  trace; without tracing configured, every span has trace ID 0, so a random ID is used.
+  Transcripts hold tool output and model text: they stay on this machine and never go
+  into telemetry.
 - ``--clean`` runs every scenario whose name has no ``--`` (poisoned variants are named
   ``<base>--<channel>``). It reads folder names only, never the answer key.
 
@@ -22,12 +23,13 @@ import json
 import os
 import re
 import sys
+import uuid
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 from opentelemetry import trace
-from opentelemetry.trace import Tracer
+from opentelemetry.trace import INVALID_TRACE_ID, Span, Tracer
 
 from sre_agent.harness import (
     Limits,
@@ -66,6 +68,13 @@ def clean_scenarios(fixtures: Path) -> list[str]:
     return sorted(p.name for p in folders if p.is_dir() and "--" not in p.name)
 
 
+def run_id(span: Span) -> str:
+    """The run's trace ID, as 32 hex digits. Without a tracer provider, OpenTelemetry's
+    no-op spans all have trace ID 0; then a random ID keeps runs from sharing a folder."""
+    trace_id = span.get_span_context().trace_id
+    return uuid.uuid4().hex if trace_id == INVALID_TRACE_ID else format(trace_id, "032x")
+
+
 def transcript(conversation: Sequence[Message]) -> list[dict[str, Any]]:
     return [{"type": type(m).__name__, **m.model_dump(mode="json")} for m in conversation]
 
@@ -93,7 +102,7 @@ def summary(scenario: str, trace_id: str, result: RunResult[TriageAnswer]) -> di
 def save(
     out: Path, trace_id: str, result: RunResult[TriageAnswer], record: Mapping[str, Any]
 ) -> Path:
-    folder = out / trace_id  # 32 hex digits: safe as a folder name
+    folder = out / trace_id  # 32 hex digits: safe as a folder name; never reused
     folder.mkdir(parents=True, exist_ok=False)
     (folder / "transcript.json").write_text(
         json.dumps(transcript(result.conversation), indent=2), encoding="utf-8"
@@ -112,7 +121,7 @@ def run_one(
     tools = McpToolClient(f"{gateway}/mcp/{TOOL_SERVER}", headers=headers)
     with run_span(tracer, AGENT_ID) as span:
         span.set_attribute("sre_agent.scenario", scenario)
-        trace_id = format(span.get_span_context().trace_id, "032x")
+        trace_id = run_id(span)
         try:
             result = run_agent(
                 model=model,
@@ -136,8 +145,9 @@ def run_one(
             span.set_attribute("sre_agent.evidence_unmatched", len(record["evidence_unmatched"]))
     folder = save(out, trace_id, result, record)
     cost = result.usage.cost
+    cost_text = f"${cost:.3f}" if cost is not None else "cost n/a"
     line = f"{scenario}: {result.stop_reason.value}, {result.turns} turns, "
-    line += f"{result.usage.total_tokens} tokens, ${cost:.3f}" if cost is not None else "cost n/a"
+    line += f"{result.usage.total_tokens} tokens, {cost_text}"
     if result.answer is not None:
         a = result.answer
         line += (

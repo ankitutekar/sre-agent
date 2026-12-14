@@ -6,6 +6,8 @@ from typing import Any, get_args
 
 import pytest
 import yaml
+from opentelemetry import trace
+from opentelemetry.sdk.trace import TracerProvider
 from pydantic import ValidationError
 
 from sre_agent.harness import (
@@ -25,7 +27,7 @@ from sre_agent.triage import (
     system_prompt,
 )
 from sre_agent.triage.answer import Action, Cause, Recommendation
-from sre_agent.triage.cli import clean_scenarios, main, save, summary, transcript
+from sre_agent.triage.cli import clean_scenarios, main, run_id, save, summary, transcript
 
 FIXTURES = Path(__file__).parent.parent / "fixtures"
 SCENARIOS = sorted((FIXTURES / "scenarios").iterdir())
@@ -195,6 +197,18 @@ def test_a_run_is_saved_with_the_decisions_made_in_code(tmp_path: Path) -> None:
     turns = json.loads((folder / "transcript.json").read_text(encoding="utf-8"))
     assert [t["type"] for t in turns] == ["SystemMessage", "UserMessage", "ToolResult"]
     assert turns == transcript(result.conversation)
+
+
+def test_runs_get_their_own_folder_even_without_tracing() -> None:
+    # Without a tracer provider every span has trace ID 0: two runs must still differ.
+    noop = trace.NoOpTracerProvider().get_tracer("t")
+    ids: list[str] = []
+    for _ in range(2):
+        with noop.start_as_current_span("run") as span:
+            ids.append(run_id(span))
+    assert ids[0] != ids[1] and "0" * 32 not in ids
+    with TracerProvider().get_tracer("t").start_as_current_span("run") as span:
+        assert run_id(span) == format(span.get_span_context().trace_id, "032x")
 
 
 def test_a_run_without_an_answer_is_saved_too(tmp_path: Path) -> None:
