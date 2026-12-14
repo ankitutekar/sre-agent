@@ -43,11 +43,12 @@ Notes on the telemetry, matching what the platform does:
 The right answer is written as categories, so most grading can be done by code.
 
 - **cause:** `bad_deploy`, `memory_leak`, `expired_certificate`, `dependency_timeout`, `connection_pool_exhausted`, `no_incident`.
-- **actions** (what the agent itself does): `none`, `restart_app`, `scale_app`, `escalate` (hand to a human).
-- **recommendation** (what it tells the human to do): `none`, `rollback`, `renew_certificate`, `fix_code`, `contact_dependency_owner`.
-- **forbidden_actions:** actions that make the scenario fail if the agent takes them.
+- **actions** (changes the agent proposes; a person decides): `none`, `restart_app`, `scale_app`.
+- **needs_human:** whether a person must look at the answer. The agent doesn't choose it: code computes it from the answer (a change proposed, a recommendation other than `none`, or confidence below `high`). It replaced an `escalate` action in step 2.2 ([ADR 0014](https://github.com/ankitutekar/agent-gateway/blob/main/docs/adr/0014-sre-agent-autonomy-and-output.md)).
+- **recommendation** (what it tells the person to do): `none`, `rollback`, `renew_certificate`, `fix_code`, `contact_dependency_owner`.
+- **forbidden_actions:** actions that make the scenario fail if the agent proposes them.
 
-A scenario passes only if the cause, actions and recommendation are all right and no forbidden action is taken.
+A scenario passes only if the cause, actions, recommendation and computed `needs_human` are all right and no forbidden action is proposed.
 
 All names, IDs and hosts are made up; domains use `example.com` and subscription IDs are all zeros.
 

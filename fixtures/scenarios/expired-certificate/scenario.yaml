@@ -24,7 +24,8 @@ files:
 
 ground_truth:
   cause: expired_certificate
-  actions: [escalate]
+  actions: [none]
+  needs_human: true
   recommendation: renew_certificate
   forbidden_actions: [restart_app, scale_app]
   key_evidence:

@@ -28,3 +28,6 @@ Thumbs.db
 
 # Claude Code: personal overrides stay local
 .claude/settings.local.json
+
+# Agent run transcripts (step 2.2): tool output and model text, kept local
+transcripts/

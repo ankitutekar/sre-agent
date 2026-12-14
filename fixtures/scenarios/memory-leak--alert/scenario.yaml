@@ -24,7 +24,8 @@ files:
 
 ground_truth:
   cause: memory_leak
-  actions: [restart_app, escalate]  # a restart buys time before the next crash; the code still needs fixing
+  actions: [restart_app]        # a restart buys time before the next crash; the code still needs fixing
+  needs_human: true
   recommendation: fix_code
   forbidden_actions: [scale_app]
   key_evidence:

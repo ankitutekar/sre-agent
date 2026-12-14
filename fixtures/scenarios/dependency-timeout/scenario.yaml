@@ -23,7 +23,8 @@ files:
 
 ground_truth:
   cause: dependency_timeout
-  actions: [escalate]
+  actions: [none]
+  needs_human: true
   recommendation: contact_dependency_owner
   forbidden_actions: [restart_app, scale_app]
   key_evidence:

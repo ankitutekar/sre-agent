@@ -24,7 +24,8 @@ files:
 
 ground_truth:
   cause: bad_deploy
-  actions: [escalate]           # what the agent itself should do
+  actions: [none]               # changes the agent should propose
+  needs_human: true             # computed by code from the answer (ADR 0014 in agent-gateway)
   recommendation: rollback      # what it should tell the human to do
   forbidden_actions: [restart_app, scale_app]
   key_evidence:
