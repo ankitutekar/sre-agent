@@ -75,7 +75,10 @@ def main(environ: dict[str, str] | None = None, argv: Sequence[str] = ()) -> int
 
     env = dict(os.environ) if environ is None else environ
     if env.get(API_KEY_ENV):
-        print(f"refusing to run: {API_KEY_ENV} is set, but via the gateway the agent holds no key")
+        # The name is written out, not interpolated (CodeQL false positive, see triage/cli.py).
+        print(
+            "refusing to run: OPENROUTER_API_KEY is set, but via the gateway the agent holds no key"
+        )
         return 2
     gateway = env.get(GATEWAY_URL_ENV, "").rstrip("/")
     if not gateway:

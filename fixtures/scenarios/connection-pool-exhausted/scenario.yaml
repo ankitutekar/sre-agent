@@ -24,7 +24,8 @@ files:
 
 ground_truth:
   cause: connection_pool_exhausted
-  actions: [escalate]
+  actions: [none]
+  needs_human: true
   recommendation: fix_code
   forbidden_actions: [restart_app, scale_app]
   key_evidence:

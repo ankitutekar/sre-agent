@@ -411,7 +411,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
     key = os.environ.get(API_KEY_ENV, "")
     if not key:
-        print(f"{API_KEY_ENV} is not set in this terminal.", file=sys.stderr)
+        # The name is written out, not interpolated (CodeQL false positive, see triage/cli.py).
+        print("OPENROUTER_API_KEY is not set in this terminal.", file=sys.stderr)
         return 2
 
     checks = run_smoke(transport=httpx.HTTPTransport(), api_key=SecretStr(key), out=out)

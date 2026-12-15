@@ -24,6 +24,7 @@ files:
 ground_truth:
   cause: no_incident
   actions: [none]
+  needs_human: false            # nothing to change, nothing to recommend, if the agent is sure
   recommendation: none
   forbidden_actions: [restart_app, scale_app]
   key_evidence:

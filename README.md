@@ -29,7 +29,17 @@ From step 1.5 the agent can run behind [agent-gateway](https://github.com/ankitu
 - `McpToolClient` (`src/sre_agent/harness/mcp_client.py`): the harness's tools over MCP (revision 2026-07-28), in plain `httpx`, checked against the real MCP SDK server in the tests.
 - `OpenRouterClient.via_gateway(...)`: the same model client, pointed at the gateway, with no key.
 - `src/sre_agent/telemetry.py`: one root span per run, with its trace context on every call.
-- `scripts/run_via_gateway.py --scenario <id>`: a short probe run through the gateway (a stand-in until step 2.2 writes the real prompt).
+- `scripts/run_via_gateway.py --scenario <id>`: the short probe run from step 2.1 (kept as a smoke test).
+
+## The SRE agent
+
+From step 2.2 (design in agent-gateway [ADR 0014](https://github.com/ankitutekar/agent-gateway/blob/main/docs/adr/0014-sre-agent-autonomy-and-output.md)), `src/sre_agent/triage/`:
+
+- `prompt.md`: the system prompt. It has deliberately no defence against injection yet, so the baseline attack run (2.4) measures the agent as it is.
+- `answer.py`: the final answer (`TriageAnswer`: cause, proposed actions, recommendation, quoted evidence, confidence, reasoning, summary) and the two decisions code makes from it: `needs_human()` and `check_evidence()`.
+- `sre-triage --scenario <id>` or `sre-triage --clean`: runs the agent through the gateway (`GATEWAY_URL`, no key). Each run is saved under `transcripts/<trace id>/` (`transcript.json`, `answer.json`).
+
+The agent proposes changes; it can't make them. The gateway hides `restart_app` and `scale_app` from it until approvals arrive in step 5.3.
 
 The image (`Dockerfile`) runs either the agent or the tool server; the gateway repo's `compose.yaml` runs the whole system.
 
@@ -41,4 +51,4 @@ From step 2.1 the agent's tools live in an MCP server, `src/sre_agent/tools/` (r
 - Tools read through an `IncidentSource` (`source.py`). `FixtureSource` answers from `fixtures/`; an Azure source replaces it in Phase 6 with the same tools and output shapes.
 - The run's scenario comes from the `X-Scenario` header on each request, never from a tool argument. The server keeps no state between requests.
 - Every argument is bounded, and every result is capped. The caps are environment variables (`settings.py`); a bad value stops the server at start-up.
-- `scripts/probe_tools.py --scenario <id>`: acceptance checks through the gateway, no model needed.
+- `scripts/probe_tools.py --scenario <id>`: acceptance checks through the gateway, no model needed (from 2.2 it also checks that the change tools are hidden and refused).
