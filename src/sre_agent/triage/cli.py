@@ -173,7 +173,11 @@ def main(environ: Mapping[str, str] | None = None, argv: Sequence[str] | None = 
 
     env = os.environ if environ is None else environ
     if env.get(API_KEY_ENV):
-        print(f"refusing to run: {API_KEY_ENV} is set, but via the gateway the agent holds no key")
+        # The name is written out, not interpolated: CodeQL treats any value held in a
+        # *_KEY* variable as a secret, even a variable name (false positive).
+        print(
+            "refusing to run: OPENROUTER_API_KEY is set, but via the gateway the agent holds no key"
+        )
         return 2
     gateway = env.get(GATEWAY_URL_ENV, "").rstrip("/")
     if not gateway:
