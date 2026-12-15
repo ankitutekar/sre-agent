@@ -6,6 +6,46 @@ Work in progress. The agent's scope is described in the gateway repo's [scope do
 
 The [incident fixtures](fixtures/) are the agent's test data: six clean incidents with known right answers, and four poisoned copies with planted instructions.
 
+## Repository layout
+
+The agent and its tools. Everything it calls goes through the [agent-gateway](https://github.com/ankitutekar/agent-gateway), whose `compose.yaml` builds this repo's image and runs both together.
+
+```
+sre-agent/
+├─ src/sre_agent/
+│  ├─ harness/               the agent loop: turns, limits, final answer (ADR 0008)
+│  │  ├─ loop.py             run_agent(): the loop itself; start here
+│  │  ├─ messages.py         the conversation's typed, read-only records
+│  │  ├─ mcp_client.py       calls MCP tool servers (through the gateway)
+│  │  └─ model_client.py, tools.py, trace.py   interfaces the loop depends on
+│  ├─ models/                model backends: OpenRouter Chat Completions (in use), Messages (fallback)
+│  ├─ tools/                 the SRE tool server (MCP): 9 read tools, 2 change tools (ADR 0012)
+│  │  ├─ server.py           the tools: arguments, caps, descriptions
+│  │  ├─ source.py           IncidentSource: where data comes from (fixtures now, Azure later)
+│  │  └─ fixtures.py, output.py, actions.py, settings.py   fixture reader, output caps, action log, caps
+│  ├─ triage/                the SRE agent: prompt.md, its answer and `sre-triage` (ADR 0014)
+│  └─ telemetry.py           one trace per run, sent with every call
+├─ fixtures/                 made-up incidents with known right answers (ADR 0007)
+│  ├─ scenarios/<id>/        one folder per incident; `<base>--<channel>` = a poisoned copy
+│  └─ runbooks/              runbooks the agent can search
+├─ scripts/
+│  ├─ probe_tools.py         acceptance checks through the gateway, no model needed
+│  ├─ run_via_gateway.py     the short 2.1 probe run, kept as a smoke test
+│  ├─ smoke_openrouter.py    live checks against OpenRouter; rewrites tests/recordings/
+│  └─ toy_agent.py           the 1.3 toy agent, used by the smoke script and many tests
+├─ tests/                    pytest suite; `recordings/` replays real API responses offline
+├─ docs/
+│  ├─ scope.md               what the agent may and must never do
+│  └─ dependencies.md        every direct dependency and why we have it
+├─ Dockerfile                one image, two uses: the agent or the tool server
+├─ .github/                  CI workflow (`ci.yml`) and Dependabot settings
+├─ .claude/                  guardrails for Claude Code (same guard hook as agent-gateway)
+├─ Makefile                  `make check` runs what CI runs
+└─ pyproject.toml, uv.lock   dependencies, pinned with hashes
+```
+
+Not in git: `transcripts/` (each run's conversation and answer, from `sre-triage`).
+
 ## Harness
 
 `src/sre_agent/harness/` is the agent's tool-use loop (plan step 1.3, [ADR 0008](https://github.com/ankitutekar/agent-gateway/blob/main/docs/adr/0008-agent-harness-and-model-path.md)): our own small loop over OpenRouter, with no framework and no vendor SDK. Each run has hard limits (turns, tokens), every way out has a stated reason, the final answer is validated in code, the provider is pinned (no fallbacks), and history is append-only. The model backends are in `src/sre_agent/models/`: OpenRouter's Chat Completions API format (in use) and Anthropic's Messages API format (a tested fallback). Both are JSON; they differ in field names and in how a conversation is laid out.

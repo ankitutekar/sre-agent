@@ -20,3 +20,4 @@ Rules for reviewing changes to this repository, human or AI (ADR 0013 in agent-g
 8. **Checks are never weakened to pass.** No test, lint rule or guard rule is skipped, loosened or deleted to make CI green; such a change needs its own reason in the PR.
 9. **The guard hook stays identical in both repos.** A change to `.claude/hooks/guard.py` or `tests/test_guard.py` is made in agent-gateway and sre-agent together.
 10. **New dependencies come with their reason.** A new direct dependency adds a line to `docs/dependencies.md`, and its PR shows the admission checklist (ADR 0013).
+11. **The layout map stays current.** A new top-level folder, a new package under `src/`, or a moved one changes the README's "Repository layout" tree in the same PR.
