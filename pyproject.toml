@@ -22,8 +22,8 @@ sre-triage = "sre_agent.triage.cli:main"
 dev = [
     "pyright==1.1.414",
     "pytest==9.2.0",
-    "ruff==0.17.6",
-    "types-pyyaml==6.0.12.20261206",
+    "ruff==0.17.8",
+    "types-pyyaml==6.0.12.20261217",
 ]
 
 [tool.uv]
